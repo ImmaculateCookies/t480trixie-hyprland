@@ -170,6 +170,7 @@ filechooser button {
   border: 1px solid #45475a;
   border-radius: 8px;
   text-shadow: none;
+  -gtk-icon-shadow: none;
 }
 
 window.dialog button:hover,
@@ -189,6 +190,7 @@ filechooser button.suggested-action {
   border-color: #cba6f7;
   font-weight: 600;
   text-shadow: none;
+  -gtk-icon-shadow: none;
 }
 
 window.dialog button.destructive-action,
@@ -200,4 +202,5 @@ filechooser button.destructive-action {
   border-color: #f38ba8;
   font-weight: 600;
   text-shadow: none;
+  -gtk-icon-shadow: none;
 }

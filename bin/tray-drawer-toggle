@@ -53,7 +53,7 @@ ensure_popup() {
         rtmin_sig="$(kill -l RTMIN 2>/dev/null || echo 34)"
         rtmin9_sig=$((rtmin_sig + 9))
         for _ in $(seq 1 40); do
-            pid="$(popup_pids | head -n1 || true)"
+            pid="$(popup_pids | head -n1)"
             [ -n "$pid" ] && break
             sleep 0.025
         done

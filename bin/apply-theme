@@ -27,19 +27,15 @@ fi
 CHROMIUM_WAYLAND_FLAGS="$OZONE_PLAT_FLAG --disable-features=WaylandPerSurfaceScale"
 
 write_flags_file() {
-    local flags_file="$1" tmp
+    local flags_file="$1"
     mkdir -p "$(dirname "$flags_file")"
-    [ -L "$flags_file" ] && [ ! -e "$flags_file" ] && rm -f "$flags_file"
-    tmp="$flags_file.tmp"
     if [ ! -f "$flags_file" ] || grep -q '^# t480-wayland-ozone$' "$flags_file" 2>/dev/null \
         || [ "$(tr -d '[:space:]' < "$flags_file" 2>/dev/null)" = "--ozone-platform-hint=auto" ]; then
-        printf '# t480-wayland-ozone\n%s\n--disable-features=WaylandPerSurfaceScale\n' "$OZONE_PLAT_FLAG" > "$tmp"
+        printf '# t480-wayland-ozone\n%s\n--disable-features=WaylandPerSurfaceScale\n' "$OZONE_PLAT_FLAG" > "$flags_file"
     else
-        cp "$flags_file" "$tmp"
-        grep -q -- '--ozone-platform' "$tmp" 2>/dev/null || printf '\n%s\n' "$OZONE_PLAT_FLAG" >> "$tmp"
-        grep -q -- 'WaylandPerSurfaceScale' "$tmp" 2>/dev/null || printf '%s\n' '--disable-features=WaylandPerSurfaceScale' >> "$tmp"
+        grep -q -- '--ozone-platform' "$flags_file" 2>/dev/null || printf '\n%s\n' "$OZONE_PLAT_FLAG" >> "$flags_file"
+        grep -q -- 'WaylandPerSurfaceScale' "$flags_file" 2>/dev/null || printf '%s\n' '--disable-features=WaylandPerSurfaceScale' >> "$flags_file"
     fi
-    mv "$tmp" "$flags_file"
 }
 
 for flags_name in brave-flags.conf chromium-flags.conf chrome-flags.conf; do
@@ -76,28 +72,22 @@ for desk in \
     fi
     {
         printf '# t480-wayland-ozone\n'
-        awk -v ozone_flag="$OZONE_PLAT_FLAG" '
-            { sub(/\r$/, "") }
-            /^Exec=/ && $0 !~ /flatpak[[:space:]]+run/ {
-                add = ""
-                if ($0 !~ /--ozone-platform/) add = ozone_flag
-                if ($0 !~ /WaylandPerSurfaceScale/) add = (add != "" ? add " " : "") "--disable-features=WaylandPerSurfaceScale"
-                if (add != "") {
-                    line = substr($0, 6)
-                    prefix = ""
-                    if (match(line, /^env[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*/)) {
-                        prefix = substr(line, 1, RLENGTH)
-                        line = substr(line, RLENGTH + 1)
-                    }
-                    if (substr(line, 1, 1) == "\"") {
-                        if (match(line, /^"[^"]+"/)) {
-                            print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RLENGTH + 1)
-                            next
-                        }
-                    } else if (match(line, /^[^[:space:]]+/)) {
-                        print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RLENGTH + 1)
+        awk -v flags="$CHROMIUM_WAYLAND_FLAGS" '
+            /^Exec=/ && $0 !~ /--ozone-platform/ && $0 !~ /flatpak[[:space:]]+run/ {
+                line = substr($0, 6)
+                prefix = ""
+                if (match(line, /^env[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*/)) {
+                    prefix = substr(line, 1, RLENGTH)
+                    line = substr(line, RLENGTH + 1)
+                }
+                if (substr(line, 1, 1) == "\"") {
+                    if (match(line, /^"[^"]+"/)) {
+                        print "Exec=" prefix substr(line, 1, RLENGTH) " " flags substr(line, RLENGTH + 1)
                         next
                     }
+                } else if (match(line, /^[^[:space:]]+/)) {
+                    print "Exec=" prefix substr(line, 1, RLENGTH) " " flags substr(line, RLENGTH + 1)
+                    next
                 }
             }
             { print }
@@ -136,7 +126,7 @@ case " \$* " in
     *" --disable-features"*) ;;
     *) extra+=("--disable-features=WaylandPerSurfaceScale") ;;
 esac
-exec "$sys_bin" \${extra[@]+"\${extra[@]}"} "\$@"
+exec "$sys_bin" "\${extra[@]}" "\$@"
 EOF
         mv "$user_bin.tmp" "$user_bin"
         chmod 0755 "$user_bin"
@@ -147,17 +137,6 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
 fi
 
-if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-    _rt="${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}"
-    _fifo="$_rt/sysmenu.fifo"
-    _lock="$_rt/sysmenu-daemon.lock"
-    _sess="$_rt/sysmenu.session"
-    if [ -p "$_fifo" ] && [ -e "$_lock" ] && ! ( exec 8<"$_lock" && flock -n 8 ) 2>/dev/null && [ -r "$_sess" ]; then
-        { IFS= read -r _swl || true; IFS= read -r _ssig || true; } < "$_sess"
-        if [ -z "${WAYLAND_DISPLAY:-}" ] || [ "$_swl" = "$WAYLAND_DISPLAY" ]; then
-            if [ "$_ssig" = "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
-                timeout 0.5 sh -c 'printf "reload-apps\n" > "$1"' _ "$_fifo" >/dev/null 2>&1 || true
-            fi
-        fi
-    fi
+if [ -x "$BIN_DIR/sysmenu" ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    "$BIN_DIR/sysmenu" reload-apps >/dev/null 2>&1 || true
 fi

@@ -116,23 +116,23 @@ while [ "$#" -gt 0 ]; do
         --only)
             [ "$#" -ge 2 ] || { echo "Missing argument for --only" >&2; exit 1; }
             IFS=',' read -r -a _parts <<< "$2"
-            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
+            SELECTED_TARGETS+=("${_parts[@]}")
             shift 2
             ;;
         --only=*)
             IFS=',' read -r -a _parts <<< "${1#--only=}"
-            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
+            SELECTED_TARGETS+=("${_parts[@]}")
             shift
             ;;
         --skip)
             [ "$#" -ge 2 ] || { echo "Missing argument for --skip" >&2; exit 1; }
             IFS=',' read -r -a _parts <<< "$2"
-            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
+            SKIPPED_SECTIONS+=("${_parts[@]}")
             shift 2
             ;;
         --skip=*)
             IFS=',' read -r -a _parts <<< "${1#--skip=}"
-            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
+            SKIPPED_SECTIONS+=("${_parts[@]}")
             shift
             ;;
         -s|--select|--interactive)

@@ -9,7 +9,7 @@ command -v cage >/dev/null 2>&1 || pkgs+=(cage)
 if ! /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk' 2>/dev/null; then
     pkgs+=(python3-gi gir1.2-gtk-4.0)
 fi
-if command -v fc-list >/dev/null 2>&1 && ! fc-list : family 2>/dev/null | grep -i "JetBrains Mono" >/dev/null; then
+if command -v fc-list >/dev/null 2>&1 && ! fc-list | grep -qi "JetBrains Mono"; then
     pkgs+=(fonts-jetbrains-mono)
 fi
 if [ "${#pkgs[@]}" -gt 0 ]; then
