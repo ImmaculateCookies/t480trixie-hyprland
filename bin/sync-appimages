@@ -287,7 +287,7 @@ shopt -u nullglob
 
 if (( changed == 1 )); then
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
-  [ -x "$HOME/.local/bin/sysmenu" ] && "$HOME/.local/bin/sysmenu" reload-apps >/dev/null 2>&1 || true
+  [ -x "$HOME/.local/bin/sysmenu" ] && "$HOME/.local/bin/sysmenu" reload-apps --if-running >/dev/null 2>&1 || true
   if (( ${#added_names[@]} > 0 )) && command -v notify-send >/dev/null 2>&1; then
     summary=$(printf '%s, ' "${added_names[@]}")
     notify-send -a "AppImage Sync" "Launcher updated" "Added/updated: ${summary%, }" || true

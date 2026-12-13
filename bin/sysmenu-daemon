@@ -111,8 +111,12 @@ def read_menu_style(override=None):
         except OSError:
             raw = ""
     norm = raw.strip().lower()
-    if norm in ("original", "solid", "bordered"):
+    if norm in ("original", "bordered"):
         return "original"
+    if norm in ("solid", "opaque", "flat"):
+        return "solid"
+    if norm in ("tinted", "half", "half-clear", "semi", "smoke", "smoked", "translucent", "borderless"):
+        return "tinted"
     return "glass"
 
 # Single-instance flock (matches systemd Restart=on-failure + manual restarts)
@@ -416,58 +420,71 @@ box.sm-card {
   background-color: rgba(24, 24, 37, 0.55);
   border: none;
   border-radius: 14px;
-  padding: 14px;
-  box-shadow: 0 18px 44px rgba(17, 17, 27, 0.36);
+  padding: 12px;
+  box-shadow: none;
 }
-box.sm-header { margin-bottom: 10px; }
+box.sm-header { margin-bottom: 4px; padding: 2px 10px 6px 10px; }
 label.sm-title {
-  color: #cdd6f4;
+  color: #a6adc8;
   font-family: "JetBrains Mono", monospace;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 label.sm-count {
   color: #6c7086;
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
+  font-weight: 500;
+}
+box.sm-prompt {
+  padding: 2px 10px 8px 10px;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+label.sm-prompt-glyph {
+  color: #cba6f7;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  font-weight: 700;
 }
 entry.sm-search,
 entry.sm-search:focus,
 entry.sm-search:focus-within,
-entry.sm-search:focus-visible {
-  background-color: rgba(49, 50, 68, 0.42);
-  background-image: none;
-  color: #cdd6f4;
-  caret-color: #cba6f7;
-  border: 1.5px solid rgba(69, 71, 90, 0.72);
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 13px;
-  box-shadow: none;
-  outline-style: none;
-  outline-width: 0;
-  outline-color: transparent;
-  min-height: 22px;
-  margin-bottom: 8px;
-  transition: background-color 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
-}
-entry.sm-search > text {
-  outline-style: none;
-  outline-width: 0;
-  box-shadow: none;
-}
+entry.sm-search:focus-visible,
 entry.sm-search:hover,
 entry.sm-search:hover:focus,
 entry.sm-search:hover:focus-within,
 entry.sm-search:active,
 entry.sm-search:active:focus,
-entry.sm-search.hovered,
-entry.sm-search.hovered:focus,
-entry.sm-search.hovered:focus-within {
-  border-color: #cba6f7;
-  background-color: rgba(49, 50, 68, 0.58);
-  box-shadow: 0 0 0 2px rgba(203, 166, 247, 0.24), 0 0 14px rgba(203, 166, 247, 0.20);
+entry.sm-search:backdrop {
+  background-color: transparent;
+  background-image: none;
+  color: #cdd6f4;
+  caret-color: #cba6f7;
+  border: none;
+  border-radius: 0;
+  padding: 2px 0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13.5px;
+  box-shadow: none;
+  outline-style: none;
+  outline-width: 0;
+  outline-color: transparent;
+  min-height: 24px;
+  margin-bottom: 0;
+}
+entry.sm-search > text,
+entry.sm-search > text:focus,
+entry.sm-search > text:backdrop,
+entry.sm-search > placeholder {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  padding: 0;
+  outline-style: none;
+  outline-width: 0;
+  box-shadow: none;
 }
 scrolledwindow.sm-scroll,
 scrolledwindow.sm-scroll > viewport,
@@ -483,43 +500,39 @@ scrolledwindow.sm-scroll scrollbar slider {
 }
 scrolledwindow.sm-scroll scrollbar slider:hover { background-color: #cba6f7; }
 box.sm-row {
-  padding: 8px 11px;
-  border-radius: 10px;
-  border: 1.5px solid transparent;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
   background-color: transparent;
-  transition: background-color 90ms ease, border-color 90ms ease;
 }
 box.sm-row:hover { background-color: rgba(49, 50, 68, 0.34); }
 box.sm-row.selected {
-  background-color: rgba(49, 50, 68, 0.62);
-  border-color: #cba6f7;
+  background-color: rgba(49, 50, 68, 0.58);
+  border: none;
 }
 label.sm-row-title {
   color: #cdd6f4;
   font-family: "JetBrains Mono", monospace;
   font-size: 12.5px;
+  font-weight: 500;
+}
+box.sm-row.selected label.sm-row-title {
+  color: #cba6f7;
   font-weight: 600;
 }
-box.sm-row.selected label.sm-row-title { color: #cba6f7; }
-label.sm-row-sub {
-  color: #a6adc8;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10.5px;
-}
 label.sm-keycap {
-  color: #bac2de;
-  background-color: rgba(49, 50, 68, 0.72);
-  border: 1px solid #45475a;
-  border-radius: 6px;
-  padding: 2px 7px;
+  color: #6c7086;
+  background-color: transparent;
+  border: none;
+  padding: 0 4px;
   font-family: "JetBrains Mono", monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 box.sm-row.selected label.sm-keycap {
-  color: #11111b;
-  background-color: #cba6f7;
-  border-color: #cba6f7;
+  color: #cba6f7;
+  background-color: transparent;
+  border: none;
 }
 label.sm-empty {
   color: #6c7086;
@@ -527,41 +540,31 @@ label.sm-empty {
   font-size: 12px;
   padding: 28px 12px;
 }
-box.sm-footer {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(69, 71, 90, 0.65);
-}
-label.sm-hint {
-  color: #6c7086;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10.5px;
-}
 label.kb-cat {
   font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  border-radius: 6px;
-  padding: 2px 7px;
-  min-width: 78px;
-  background-color: rgba(49, 50, 68, 0.75);
-  color: #cdd6f4;
+  padding: 0;
+  min-width: 72px;
+  background-color: transparent;
+  border: none;
+  color: #a6adc8;
 }
-label.kb-cat.cat-apps       { color: #cba6f7; background-color: rgba(203, 166, 247, 0.14); }
-label.kb-cat.cat-capture    { color: #a6e3a1; background-color: rgba(166, 227, 161, 0.14); }
-label.kb-cat.cat-windows    { color: #89b4fa; background-color: rgba(137, 180, 250, 0.14); }
-label.kb-cat.cat-workspaces { color: #94e2d5; background-color: rgba(148, 226, 213, 0.14); }
-label.kb-cat.cat-switch     { color: #74c7ec; background-color: rgba(116, 199, 236, 0.14); }
-label.kb-cat.cat-media      { color: #fab387; background-color: rgba(250, 179, 135, 0.14); }
-label.kb-cat.cat-power      { color: #f38ba8; background-color: rgba(243, 139, 168, 0.14); }
-label.kb-cat.cat-system     { color: #f9e2af; background-color: rgba(249, 226, 175, 0.14); }
-label.kb-cat.cat-firewall   { color: #f2cdcd; background-color: rgba(242, 205, 205, 0.14); }
+label.kb-cat.cat-apps       { color: #cba6f7; }
+label.kb-cat.cat-capture    { color: #a6e3a1; }
+label.kb-cat.cat-windows    { color: #89b4fa; }
+label.kb-cat.cat-workspaces { color: #94e2d5; }
+label.kb-cat.cat-switch     { color: #74c7ec; }
+label.kb-cat.cat-media      { color: #fab387; }
+label.kb-cat.cat-power      { color: #f38ba8; }
+label.kb-cat.cat-system     { color: #f9e2af; }
+label.kb-cat.cat-firewall   { color: #f2cdcd; }
 label.kb-keys {
   color: #cdd6f4;
   font-family: "JetBrains Mono", monospace;
   font-size: 11.5px;
   font-weight: 600;
-  min-width: 245px;
+  min-width: 225px;
 }
 box.sm-row.selected label.kb-keys { color: #cba6f7; }
 label.kb-desc {
@@ -573,35 +576,34 @@ box.pwr-dock {
   background-color: rgba(24, 24, 37, 0.52);
   border: none;
   border-radius: 14px;
-  padding: 12px;
-  box-shadow: 0 18px 44px rgba(17, 17, 27, 0.36);
+  padding: 10px;
+  box-shadow: none;
 }
 button.pwr-tile {
   background-image: none;
   box-shadow: none;
-  background-color: rgba(49, 50, 68, 0.26);
-  border: 1.5px solid transparent;
+  background-color: transparent;
+  border: none;
   border-radius: 10px;
-  padding: 14px 8px 10px 8px;
-  min-width: 96px;
-  min-height: 92px;
+  padding: 12px 8px 10px 8px;
+  min-width: 90px;
+  min-height: 86px;
   outline-style: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
 }
 button.pwr-tile:hover,
 button.pwr-tile.selected {
-  background-color: rgba(49, 50, 68, 0.58);
-  border-color: #cba6f7;
+  background-color: rgba(49, 50, 68, 0.55);
+  border: none;
 }
 button.pwr-tile.warn:hover,
 button.pwr-tile.warn.selected {
   background-color: rgba(249, 226, 175, 0.12);
-  border-color: #f9e2af;
+  border: none;
 }
 button.pwr-tile.danger:hover,
 button.pwr-tile.danger.selected {
   background-color: rgba(243, 139, 168, 0.13);
-  border-color: #f38ba8;
+  border: none;
 }
 .pwr-icon { color: #bac2de; margin-bottom: 6px; }
 button.pwr-tile:hover .pwr-icon,
@@ -636,8 +638,8 @@ label.pwr-confirm-title {
 button.pwr-btn {
   background-image: none;
   box-shadow: none;
-  background-color: #313244;
-  border: 1.5px solid #45475a;
+  background-color: rgba(49, 50, 68, 0.65);
+  border: none;
   border-radius: 10px;
   padding: 8px 18px;
   min-width: 108px;
@@ -646,39 +648,36 @@ button.pwr-btn {
   font-size: 12px;
   font-weight: 600;
   outline-style: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
 }
 button.pwr-btn.selected,
-button.pwr-btn:hover { background-color: #45475a; border-color: #cba6f7; }
+button.pwr-btn:hover { background-color: #45475a; border: none; }
 button.pwr-btn.warn {
   color: #f9e2af;
-  border-color: rgba(249, 226, 175, 0.35);
-  background-color: rgba(249, 226, 175, 0.08);
+  background-color: rgba(249, 226, 175, 0.12);
 }
 button.pwr-btn.warn.selected,
-button.pwr-btn.warn:hover { background-color: #f9e2af; border-color: #f9e2af; color: #11111b; }
+button.pwr-btn.warn:hover { background-color: #f9e2af; color: #11111b; }
 button.pwr-btn.danger {
   color: #f38ba8;
-  border-color: rgba(243, 139, 168, 0.35);
-  background-color: rgba(243, 139, 168, 0.08);
+  background-color: rgba(243, 139, 168, 0.12);
 }
 button.pwr-btn.danger.selected,
-button.pwr-btn.danger:hover { background-color: #f38ba8; border-color: #f38ba8; color: #11111b; }
+button.pwr-btn.danger:hover { background-color: #f38ba8; color: #11111b; }
 box.alttab-card {
   background-color: rgba(24, 24, 37, 0.55);
   border: none;
   border-radius: 14px;
   padding: 10px;
-  box-shadow: 0 18px 44px rgba(17, 17, 27, 0.36);
+  box-shadow: none;
 }
 box.alttab-row {
-  padding: 7px 12px;
-  border-radius: 9px;
-  border: 1.5px solid transparent;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
 }
 box.alttab-row.selected {
   background-color: rgba(69, 71, 90, 0.62);
-  border-color: #cba6f7;
+  border: none;
 }
 label.alttab-ws {
   color: #a6adc8;
@@ -700,64 +699,109 @@ button.clip-del {
   background-image: none;
   background-color: transparent;
   box-shadow: none;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: none;
+  border-radius: 6px;
   min-width: 24px;
   min-height: 24px;
   padding: 2px 6px;
   color: #6c7086;
   outline-style: none;
-  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease;
 }
 button.clip-del:hover {
   background-color: rgba(243, 139, 168, 0.16);
-  border-color: rgba(243, 139, 168, 0.45);
   color: #f38ba8;
 }
 """
 
-CSS_ORIGINAL_OVERRIDES = """
+CSS_TINTED_OVERRIDES = """
 .sm-backdrop {
-  background-color: rgba(17, 17, 27, 0.34);
+  background-color: rgba(17, 17, 27, 0.28);
 }
 box.sm-card {
-  background-color: rgba(24, 24, 37, 0.90);
-  border: 2px solid #cba6f7;
-  box-shadow: 0 20px 56px rgba(17, 17, 27, 0.58);
+  background-color: rgba(24, 24, 37, 0.80);
+  border: none;
+  box-shadow: none;
 }
 entry.sm-search,
 entry.sm-search:focus,
 entry.sm-search:focus-within,
-entry.sm-search:focus-visible {
-  background-color: rgba(49, 50, 68, 0.58);
-  border-color: #45475a;
-}
+entry.sm-search:focus-visible,
 entry.sm-search:hover,
 entry.sm-search:hover:focus,
 entry.sm-search:hover:focus-within,
 entry.sm-search:active,
 entry.sm-search:active:focus,
-entry.sm-search.hovered,
-entry.sm-search.hovered:focus,
-entry.sm-search.hovered:focus-within {
-  background-color: rgba(49, 50, 68, 0.78);
+entry.sm-search:backdrop {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
 }
-box.sm-row:hover { background-color: rgba(49, 50, 68, 0.48); }
-box.sm-row.selected { background-color: rgba(49, 50, 68, 0.85); }
+box.sm-row:hover { background-color: rgba(49, 50, 68, 0.44); }
+box.sm-row.selected { background-color: rgba(49, 50, 68, 0.70); }
 box.pwr-dock {
-  background-color: rgba(24, 24, 37, 0.84);
-  border: 2px solid #cba6f7;
-  box-shadow: 0 20px 56px rgba(17, 17, 27, 0.56);
+  background-color: rgba(24, 24, 37, 0.78);
+  border: none;
+  box-shadow: none;
 }
-button.pwr-tile { background-color: rgba(49, 50, 68, 0.34); }
+button.pwr-tile { background-color: transparent; border: none; }
 button.pwr-tile:hover,
-button.pwr-tile.selected { background-color: rgba(49, 50, 68, 0.78); }
+button.pwr-tile.selected { background-color: rgba(49, 50, 68, 0.65); border: none; }
 box.alttab-card {
-  background-color: rgba(24, 24, 37, 0.92);
-  border: 2px solid #cba6f7;
-  box-shadow: 0 20px 56px rgba(17, 17, 27, 0.56);
+  background-color: rgba(24, 24, 37, 0.82);
+  border: none;
+  box-shadow: none;
 }
-box.alttab-row.selected { background-color: rgba(69, 71, 90, 0.85); }
+box.alttab-row.selected { background-color: rgba(69, 71, 90, 0.74); border: none; }
+"""
+
+CSS_SOLID_OVERRIDES = """
+.sm-backdrop {
+  background-color: rgba(17, 17, 27, 0.36);
+}
+box.sm-card {
+  background-color: #181825;
+  border: none;
+  box-shadow: none;
+}
+entry.sm-search,
+entry.sm-search:focus,
+entry.sm-search:focus-within,
+entry.sm-search:focus-visible,
+entry.sm-search:hover,
+entry.sm-search:hover:focus,
+entry.sm-search:hover:focus-within,
+entry.sm-search:active,
+entry.sm-search:active:focus,
+entry.sm-search:backdrop {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}
+box.sm-row:hover { background-color: rgba(49, 50, 68, 0.55); }
+box.sm-row.selected { background-color: #313244; }
+box.pwr-dock {
+  background-color: #181825;
+  border: none;
+  box-shadow: none;
+}
+button.pwr-tile { background-color: transparent; border: none; }
+button.pwr-tile:hover,
+button.pwr-tile.selected { background-color: #313244; border: none; }
+button.pwr-btn { background-color: #313244; }
+box.alttab-card {
+  background-color: #181825;
+  border: none;
+  box-shadow: none;
+}
+box.alttab-row.selected { background-color: #45475a; border: none; }
+"""
+
+CSS_BORDER_OVERRIDES = """
+box.sm-card,
+box.pwr-dock,
+box.alttab-card {
+  border: 2px solid #cba6f7;
+}
 """
 
 
@@ -795,6 +839,13 @@ def main():
                 pass
         for edge in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM, LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
             LayerShell.set_anchor(win, edge, True)
+
+    def apply_centered_layer(win, layer, kb_mode):
+        LayerShell.set_layer(win, layer)
+        LayerShell.set_exclusive_zone(win, -1)
+        LayerShell.set_keyboard_mode(win, kb_mode)
+        for edge in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM, LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+            LayerShell.set_anchor(win, edge, False)
 
     def scroll_row_into_view(scrolled, rows, idx):
         if idx is None or idx < 0 or idx >= len(rows):
@@ -946,8 +997,89 @@ def main():
             img.set_pixel_size(size)
             return img
 
+    class MenuBackdropPanel:
+        """Unblurred TOP-layer dim scrim + click-outside catcher behind compact OVERLAY menus."""
+
+        def __init__(self, coord):
+            self.coord = coord
+            self.windows = []
+            self.visible = False
+            self._sync_windows()
+
+        def _desired_monitors(self):
+            monitors = self.coord.display.get_monitors() if self.coord.display is not None else None
+            count = monitors.get_n_items() if monitors is not None else 0
+            return [monitors.get_item(i) for i in range(count)] if count > 1 else [None]
+
+        def _create_window(self, mon):
+            win = Gtk.Window(application=self.coord.app)
+            win.add_css_class("sm-win")
+            win.set_decorated(False)
+            win.set_resizable(True)
+            win.set_hide_on_close(True)
+            if mon is not None:
+                try:
+                    geom = mon.get_geometry()
+                    if geom.width > 0 and geom.height > 0:
+                        win.set_default_size(geom.width, geom.height)
+                except Exception:
+                    pass
+
+            LayerShell.init_for_window(win)
+            LayerShell.set_namespace(win, "sysmenu-backdrop")
+            apply_fullscreen_layer(win, LayerShell.Layer.TOP, LayerShell.KeyboardMode.NONE, mon)
+
+            fill = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL)
+            fill.add_css_class("sm-backdrop")
+            fill.set_hexpand(True)
+            fill.set_vexpand(True)
+            fill.set_can_target(True)
+            win.set_child(fill)
+
+            click = Gtk.GestureClick()
+            click.set_button(0)
+            click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            click.connect("pressed", lambda *_a: self.coord.close_active_modal())
+            win.add_controller(click)
+
+            win.connect("close-request", lambda _w: (self.coord.close_active_modal(), True)[1])
+            return win
+
+        def _sync_windows(self):
+            desired = self._desired_monitors()
+            current_mons = [m for _w, m in self.windows]
+            if len(desired) == len(current_mons) and all(a is b for a, b in zip(desired, current_mons)):
+                return
+            for win, _m in self.windows:
+                try:
+                    win.set_visible(False)
+                    win.destroy()
+                except Exception:
+                    pass
+            self.windows = [(self._create_window(m), m) for m in desired]
+
+        def show(self):
+            self._sync_windows()
+            if self.visible:
+                return
+            self.visible = True
+            for win, mon in self.windows:
+                apply_fullscreen_layer(win, LayerShell.Layer.TOP, LayerShell.KeyboardMode.NONE, mon)
+                win.set_visible(True)
+                win.present()
+
+        def hide(self):
+            if not self.visible:
+                return
+            self.visible = False
+            for win, _mon in self.windows:
+                try:
+                    win.set_visible(False)
+                except Exception:
+                    pass
+
     class _OverlayBase:
-        """Shared fullscreen layer-shell window and backdrop helpers."""
+        """Shared compact centered layer-shell window helpers (backdrop handled separately on TOP)."""
         name = ""
 
         def _init_overlay_window(self, coord, namespace):
@@ -955,30 +1087,12 @@ def main():
             self.win = Gtk.Window(application=coord.app)
             self.win.add_css_class("sm-win")
             self.win.set_decorated(False)
+            self.win.set_resizable(False)
             self.win.set_hide_on_close(True)
             self.win.connect("close-request", lambda _w: (self.hide(instant=True), True)[1])
             LayerShell.init_for_window(self.win)
             LayerShell.set_namespace(self.win, namespace)
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.NONE)
-
-            self.backdrop = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL)
-            self.backdrop.add_css_class("sm-backdrop")
-            self.backdrop.set_hexpand(True)
-            self.backdrop.set_vexpand(True)
-            self.win.set_child(self.backdrop)
-
-        def _attach_backdrop_click(self, inner_widget):
-            ctrl = Gtk.GestureClick()
-            ctrl.set_button(0)
-
-            def _on_press(_g, _n, x, y):
-                picked = self.win.pick(x, y, Gtk.PickFlags.DEFAULT)
-                if picked is not None and (picked is inner_widget or picked.is_ancestor(inner_widget)):
-                    return
-                self.hide()
-
-            ctrl.connect("pressed", lambda g, n, x, y: self.coord.safe_call(self.name, _on_press, g, n, x, y))
-            self.win.add_controller(ctrl)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.NONE)
 
         def handle(self, arg):
             if arg in ("", "toggle"):
@@ -992,40 +1106,42 @@ def main():
             return self.win.get_visible()
 
     class _SearchPanelBase(_OverlayBase):
-        """Shared searchable overlay card used by LauncherPanel and KeybindsPanel."""
+        """Shared searchable overlay card used by LauncherPanel, ClipboardPanel, and KeybindsPanel."""
+        _track_hover_selection = True
 
-        def _init_search_card(self, coord, namespace, title_text, placeholder, card_w, min_h, max_h, row_spacing):
+        def _init_search_card(self, coord, namespace, placeholder, card_w, min_h, max_h, row_spacing, glyph_w=16):
             self._init_overlay_window(coord, namespace)
             self.rows = []
             self.idx = None
+            self._last_scroll_at = 0.0
+            self._last_ptr = (-1.0, -1.0)
 
             self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
             self.card.add_css_class("sm-card")
             self.card.set_size_request(card_w, -1)
-            self.card.set_halign(Gtk.Align.CENTER)
-            self.card.set_valign(Gtk.Align.CENTER)
 
-            hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            hdr.add_css_class("sm-header")
-            title = Gtk.Label(label=title_text)
-            title.add_css_class("sm-title")
-            title.set_xalign(0)
-            title.set_hexpand(True)
-            self.count_lbl = Gtk.Label(label="")
-            self.count_lbl.add_css_class("sm-count")
-            hdr.append(title)
-            hdr.append(self.count_lbl)
-            self.card.append(hdr)
+            prompt = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            prompt.add_css_class("sm-prompt")
+            glyph = Gtk.Label(label=">")
+            glyph.add_css_class("sm-prompt-glyph")
+            glyph.set_xalign(0.5)
+            glyph.set_valign(Gtk.Align.CENTER)
+            glyph.set_size_request(glyph_w, -1)
+            prompt.append(glyph)
 
             self.entry = Gtk.Entry()
             self.entry.add_css_class("sm-search")
+            self.entry.set_hexpand(True)
             self.entry.set_placeholder_text(placeholder)
             self.entry.connect("changed", lambda _e: coord.safe_call(self.name, self._rebuild_list))
-            entry_motion = Gtk.EventControllerMotion()
-            entry_motion.connect("enter", lambda *_a: self.entry.add_css_class("hovered"))
-            entry_motion.connect("leave", lambda *_a: self.entry.remove_css_class("hovered"))
-            self.entry.add_controller(entry_motion)
-            self.card.append(self.entry)
+            prompt.append(self.entry)
+
+            self.count_lbl = Gtk.Label(label="")
+            self.count_lbl.add_css_class("sm-count")
+            self.count_lbl.set_valign(Gtk.Align.CENTER)
+            prompt.append(self.count_lbl)
+
+            self.card.append(prompt)
 
             self.scroll = Gtk.ScrolledWindow()
             self.scroll.add_css_class("sm-scroll")
@@ -1034,33 +1150,56 @@ def main():
             self.scroll.set_max_content_height(max_h)
             self.scroll.set_propagate_natural_height(False)
 
+            vadj = self.scroll.get_vadjustment()
+            if vadj is not None:
+                vadj.connect("value-changed", self._on_scroll_changed)
+
             self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=row_spacing)
-            list_motion = Gtk.EventControllerMotion()
-            list_motion.connect("leave", lambda *_a: self._select(None, scroll=False))
-            self.list_box.add_controller(list_motion)
             self.scroll.set_child(self.list_box)
+
+            if self._track_hover_selection:
+                scroll_motion = Gtk.EventControllerMotion()
+                scroll_motion.connect("motion", self._on_scroll_motion)
+                scroll_motion.connect("leave", self._on_scroll_leave)
+                self.scroll.add_controller(scroll_motion)
+
             self.card.append(self.scroll)
-
-            card_motion = Gtk.EventControllerMotion()
-            card_motion.connect("leave", lambda *_a: (self._select(None, scroll=False), self.entry.remove_css_class("hovered")))
-            self.card.add_controller(card_motion)
-
-            self.backdrop.set_center_widget(self.card)
+            self.win.set_child(self.card)
 
             key_ctrl = Gtk.EventControllerKey()
             key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
             key_ctrl.connect("key-pressed", lambda _c, kv, _kc, st: coord.safe_call(self.name, self._on_key, kv, st) or False)
             self.win.add_controller(key_ctrl)
-            self._attach_backdrop_click(self.card)
+
+        def _on_scroll_changed(self, _adj):
+            self._last_scroll_at = time.monotonic()
+
+        def _on_scroll_motion(self, _ctrl, x, y):
+            lx, ly = self._last_ptr
+            if lx >= 0.0 and (abs(x - lx) + abs(y - ly)) < 2.0:
+                return
+            self._last_ptr = (x, y)
+            if (time.monotonic() - self._last_scroll_at) < 0.10:
+                return
+            picked = self.scroll.pick(x, y, Gtk.PickFlags.DEFAULT)
+            w = picked
+            while w is not None and w is not self.list_box and w is not self.scroll:
+                ix = getattr(w, "_sm_idx", None)
+                if ix is not None:
+                    if ix != self.idx:
+                        self._select(ix, scroll=False)
+                    return
+                w = w.get_parent()
+
+        def _on_scroll_leave(self, _ctrl):
+            self._last_ptr = (-1.0, -1.0)
+            if not self.entry.get_text().strip():
+                self._select(None, scroll=False)
 
         def _clear_rows(self):
             while (child := self.list_box.get_first_child()) is not None:
                 self.list_box.remove(child)
             self.rows = []
-
-        def _leave_row(self, ix):
-            if self.idx == ix:
-                self._select(None, scroll=False)
 
         def _select(self, new_idx, scroll=True):
             if new_idx is None:
@@ -1101,7 +1240,7 @@ def main():
             return False
 
         def hide(self, instant=True, from_coordinator=False):
-            self.entry.remove_css_class("hovered")
+            self._last_ptr = (-1.0, -1.0)
             self._select(None, scroll=False)
             self.win.set_visible(False)
             LayerShell.set_keyboard_mode(self.win, LayerShell.KeyboardMode.NONE)
@@ -1117,21 +1256,16 @@ def main():
             self.idx = None
             self.confirm_action = None
             self.confirm_idx = None
-            self._closing = False
-            self._opacity = 0.0
-            self._fade_id = 0
             self.tiles = []
 
             self.dock = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             self.dock.add_css_class("pwr-dock")
-            self.dock.set_halign(Gtk.Align.CENTER)
-            self.dock.set_valign(Gtk.Align.CENTER)
 
             self.stack = Gtk.Stack()
             self.stack.set_hhomogeneous(False)
             self.stack.set_vhomogeneous(False)
-            self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-            self.stack.set_transition_duration(110)
+            self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
+            self.stack.set_transition_duration(0)
 
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
             for i, (label, key, icons, tone, _confirm, _cmd_fn) in enumerate(POWER_ACTIONS):
@@ -1204,7 +1338,7 @@ def main():
             self.stack.add_named(confirm_box, "confirm")
 
             self.dock.append(self.stack)
-            self.backdrop.set_center_widget(self.dock)
+            self.win.set_child(self.dock)
 
             key_ctrl = Gtk.EventControllerKey()
             key_ctrl.connect("key-pressed", lambda _c, kv, _kc, _st: coord.safe_call(self.name, self._on_key, kv) or False)
@@ -1213,48 +1347,12 @@ def main():
             dock_motion = Gtk.EventControllerMotion()
             dock_motion.connect("leave", lambda _m: (self._select(None), self._select_confirm(None)))
             self.dock.add_controller(dock_motion)
-            self._attach_backdrop_click(self.dock)
-
-        def is_visible(self):
-            return self.win.get_visible() and not self._closing
-
-        def _cancel_fade(self):
-            if self._fade_id:
-                GLib.source_remove(self._fade_id)
-                self._fade_id = 0
-
-        def _start_fade(self, target, duration, on_done=None):
-            self._cancel_fade()
-            start_op = self._opacity
-            if duration <= 0 or abs(target - start_op) < 0.001:
-                self._opacity = target
-                self.backdrop.set_opacity(target)
-                if on_done:
-                    on_done()
-                return
-            start_t = time.monotonic()
-
-            def _step():
-                t = min(1.0, (time.monotonic() - start_t) / duration)
-                eased = 1.0 - (1.0 - t) ** 3
-                self._opacity = start_op + (target - start_op) * eased
-                self.backdrop.set_opacity(self._opacity)
-                if t >= 1.0:
-                    self._fade_id = 0
-                    if on_done:
-                        on_done()
-                    return GLib.SOURCE_REMOVE
-                return GLib.SOURCE_CONTINUE
-
-            self._fade_id = GLib.timeout_add(16, _step)
 
         def _reset_state(self):
             self.confirm_action = None
             self._select(None)
             self._select_confirm(None)
-            self.stack.set_transition_duration(0)
             self.stack.set_visible_child_name("menu")
-            self.stack.set_transition_duration(110)
 
         def _schedule_action(self, cmd):
             if not cmd:
@@ -1271,38 +1369,21 @@ def main():
 
         def show(self):
             self.coord.prepare_show(self.name)
-            self._cancel_fade()
-            self._closing = False
             self._reset_state()
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
-            self._opacity = 1.0
-            self.backdrop.set_opacity(1.0)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
             self.win.set_visible(True)
             self.win.present()
             self.coord.flush()
 
         def hide(self, cmd=None, instant=False, from_coordinator=False):
-            if self._closing and cmd is None and not instant:
-                return
-            self._closing = True
-            self._cancel_fade()
-
-            def _done():
-                self.win.set_visible(False)
-                LayerShell.set_keyboard_mode(self.win, LayerShell.KeyboardMode.NONE)
-                self._closing = False
-                self._opacity = 0.0
-                self._reset_state()
-                if not from_coordinator:
-                    self.coord.mark_hidden(self.name)
-                self.coord.flush()
-                if cmd is not None:
-                    self._schedule_action(cmd)
-
-            if instant or from_coordinator or cmd is not None or not self.win.get_mapped():
-                _done()
-                return
-            self._start_fade(0.0, max(0.03, 0.07 * self._opacity), on_done=_done)
+            self.win.set_visible(False)
+            LayerShell.set_keyboard_mode(self.win, LayerShell.KeyboardMode.NONE)
+            self._reset_state()
+            if not from_coordinator:
+                self.coord.mark_hidden(self.name)
+            self.coord.flush()
+            if cmd is not None:
+                self._schedule_action(cmd)
 
         def _select(self, idx):
             if idx is None:
@@ -1337,8 +1418,6 @@ def main():
                 self._select_confirm(None)
 
         def _trigger(self, idx):
-            if self._closing:
-                return
             label, key, icons, tone, needs_confirm, cmd_fn = POWER_ACTIONS[idx]
             if not needs_confirm:
                 self.hide(cmd=cmd_fn(), instant=True)
@@ -1361,21 +1440,17 @@ def main():
             self.stack.set_visible_child_name("confirm")
 
         def _leave_confirm(self):
-            if self._closing:
-                return
             self.confirm_action = None
             self._select_confirm(None)
             self._select(None)
             self.stack.set_visible_child_name("menu")
 
         def _finish_confirm(self):
-            if self._closing or self.confirm_action is None:
+            if self.confirm_action is None:
                 return
             self.hide(cmd=self.confirm_action[2](), instant=True)
 
         def _on_key(self, keyval):
-            if self._closing:
-                return True
             low = Gdk.keyval_to_lower(keyval)
             if self.confirm_action is not None:
                 if keyval == Gdk.KEY_Escape or low in (ord("n"), ord("q")):
@@ -1532,7 +1607,13 @@ def main():
 
         def __init__(self, coord):
             self.filtered = []
-            self._init_search_card(coord, "sysmenu-launcher", "Apps", "Search applications...", 520, 380, 420, 3)
+            self._row_pool = {}
+            self._apps_dirty = True
+            self._populated_all = False
+            self._init_search_card(coord, "sysmenu-launcher", "Apps...", 480, 340, 390, 2, glyph_w=20)
+            self._empty_lbl = Gtk.Label(label="No matching applications")
+            self._empty_lbl.add_css_class("sm-empty")
+            self._empty_lbl.set_halign(Gtk.Align.CENTER)
             self._rebuild_list()
 
         def _score_app(self, app, tokens, raw_q):
@@ -1556,74 +1637,81 @@ def main():
                 pos += 1
             return 6
 
+        def _get_or_make_row(self, app):
+            key = id(app)
+            row = self._row_pool.get(key)
+            if row is not None:
+                row.remove_css_class("selected")
+                return row
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.add_css_class("sm-row")
+            row.append(self.coord.cache.make_app_icon(app["gicon"], 20))
+
+            name_lbl = Gtk.Label(label=app["name"])
+            name_lbl.add_css_class("sm-row-title")
+            name_lbl.set_xalign(0)
+            name_lbl.set_hexpand(True)
+            name_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            name_lbl.set_single_line_mode(True)
+            row.append(name_lbl)
+
+            if app["terminal"]:
+                tag = Gtk.Label(label="tty")
+                tag.add_css_class("sm-keycap")
+                tag.set_valign(Gtk.Align.CENTER)
+                row.append(tag)
+
+            click = Gtk.GestureClick()
+            click.set_button(1)
+            click.connect("pressed", lambda _g, _n, _x, _y, r=row: self.coord.safe_call(self.name, self._launch, getattr(r, "_sm_idx", -1)))
+            row.add_controller(click)
+
+            self._row_pool[key] = row
+            return row
+
+        def invalidate_cache(self):
+            self._apps_dirty = True
+            self._populated_all = False
+            self._clear_rows()
+            self._row_pool.clear()
+            self._rebuild_list()
+
         def _rebuild_list(self):
             raw_q = self.entry.get_text().strip().lower()
             tokens = [t for t in raw_q.split() if t]
-            scored = []
-            for app in self.coord.cache.apps:
-                sc = self._score_app(app, tokens, raw_q)
-                if sc is not None:
-                    scored.append((sc, app["name_low"], app))
-            scored.sort(key=lambda x: (x[0], x[1]))
-            total_matches = len(scored)
-            self.filtered = [x[2] for x in scored[:60]]
-            self.idx = 0 if (raw_q and self.filtered) else None
+            if not raw_q:
+                self.filtered = self.coord.cache.apps[:60]
+                total_matches = len(self.coord.cache.apps)
+            else:
+                scored = []
+                for app in self.coord.cache.apps:
+                    sc = self._score_app(app, tokens, raw_q)
+                    if sc is not None:
+                        scored.append((sc, app["name_low"], app))
+                scored.sort(key=lambda x: (x[0], x[1]))
+                total_matches = len(scored)
+                self.filtered = [x[2] for x in scored[:60]]
 
-            self._clear_rows()
+            self.idx = 0 if (raw_q and self.filtered) else None
+            self._populated_all = (not raw_q)
+            self._apps_dirty = False
+
             if raw_q:
                 self.count_lbl.set_text(f"{total_matches} match" if total_matches == 1 else f"{total_matches} matches")
             else:
-                self.count_lbl.set_text(f"{len(self.coord.cache.apps)} apps")
+                n_apps = len(self.coord.cache.apps)
+                self.count_lbl.set_text(f"{n_apps} app" if n_apps == 1 else f"{n_apps} apps")
 
+            self._clear_rows()
             if not self.filtered:
-                empty = Gtk.Label(label="No matching applications")
-                empty.add_css_class("sm-empty")
-                empty.set_halign(Gtk.Align.CENTER)
-                self.list_box.append(empty)
+                self.list_box.append(self._empty_lbl)
                 return
 
             for i, app in enumerate(self.filtered):
-                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
-                row.add_css_class("sm-row")
+                row = self._get_or_make_row(app)
+                row._sm_idx = i
                 if self.idx is not None and i == self.idx:
                     row.add_css_class("selected")
-                row.append(self.coord.cache.make_app_icon(app["gicon"], 26))
-
-                text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-                text_col.set_hexpand(True)
-                text_col.set_valign(Gtk.Align.CENTER)
-                name_lbl = Gtk.Label(label=app["name"])
-                name_lbl.add_css_class("sm-row-title")
-                name_lbl.set_xalign(0)
-                name_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-                name_lbl.set_single_line_mode(True)
-                text_col.append(name_lbl)
-
-                if app["subtitle"]:
-                    sub_lbl = Gtk.Label(label=app["subtitle"])
-                    sub_lbl.add_css_class("sm-row-sub")
-                    sub_lbl.set_xalign(0)
-                    sub_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-                    sub_lbl.set_single_line_mode(True)
-                    text_col.append(sub_lbl)
-                row.append(text_col)
-
-                if app["terminal"]:
-                    tag = Gtk.Label(label="tty")
-                    tag.add_css_class("sm-keycap")
-                    tag.set_valign(Gtk.Align.CENTER)
-                    row.append(tag)
-
-                click = Gtk.GestureClick()
-                click.set_button(1)
-                click.connect("pressed", lambda _g, _n, _x, _y, ix=i: self.coord.safe_call(self.name, self._launch, ix))
-                row.add_controller(click)
-
-                motion = Gtk.EventControllerMotion()
-                motion.connect("enter", lambda _m, _x, _y, ix=i: self._select(ix, scroll=False))
-                motion.connect("leave", lambda _m, ix=i: self._leave_row(ix))
-                row.add_controller(motion)
-
                 self.list_box.append(row)
                 self.rows.append(row)
 
@@ -1632,7 +1720,7 @@ def main():
                 vadj.set_value(0.0)
 
         def _launch(self, idx):
-            if idx < 0 or idx >= len(self.filtered):
+            if idx is None or idx < 0 or idx >= len(self.filtered):
                 return
             app = self.filtered[idx]
             argv = parse_desktop_exec(app["exec_raw"], app["terminal"])
@@ -1647,16 +1735,23 @@ def main():
 
         def show(self):
             self.coord.prepare_show(self.name)
-            self.entry.remove_css_class("hovered")
-            self.entry.set_text("") if self.entry.get_text() else self._rebuild_list()
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
+            if self.entry.get_text():
+                self.entry.set_text("")
+            elif self._apps_dirty or not self._populated_all:
+                self._rebuild_list()
+            else:
+                self._select(None, scroll=False)
+                vadj = self.scroll.get_vadjustment()
+                if vadj is not None:
+                    vadj.set_value(0.0)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
             self.win.set_visible(True)
             self.win.present()
             self.entry.grab_focus()
             self.coord.flush()
             self.coord.cache.refresh_async(
                 force=False,
-                on_done=lambda: self._rebuild_list() if self.win.get_visible() else None,
+                on_done=lambda: self.invalidate_cache(),
             )
 
         def _on_key(self, keyval, state):
@@ -1675,18 +1770,14 @@ def main():
         def __init__(self, coord):
             self.entries = []
             self.filtered = []
+            self._last_hist_sig = None
+            self._populated_all = False
             self._init_search_card(
-                coord, "sysmenu-clipboard", "Clipboard History",
-                "Filter clipboard entries...", 600, 360, 410, 3,
+                coord, "sysmenu-clipboard", "Clipboard...", 560, 340, 390, 2,
             )
-            footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            footer.add_css_class("sm-footer")
-            hint = Gtk.Label(label="Enter copy  ·  Ctrl+Del remove  ·  Ctrl+Shift+Del clear  ·  Esc close")
-            hint.add_css_class("sm-hint")
-            hint.set_xalign(0)
-            hint.set_hexpand(True)
-            footer.append(hint)
-            self.card.append(footer)
+            self._empty_lbl = Gtk.Label(label="Clipboard history is empty")
+            self._empty_lbl.add_css_class("sm-empty")
+            self._empty_lbl.set_halign(Gtk.Align.CENTER)
 
         def _load_history(self):
             entries = []
@@ -1696,18 +1787,19 @@ def main():
                     if not line:
                         continue
                     if "\t" in line:
-                        cid, body = line.split("\t", 1)
+                        _cid, body = line.split("\t", 1)
                     else:
-                        cid, body = "", line
-                    preview = " ".join(body.split())
-                    if not preview:
+                        body = line
+                    preview = " ".join(body[:600].split())
+                    if len(preview) > 220:
+                        preview = preview[:219] + "…"
+                    elif not preview:
                         preview = "(whitespace)"
                     is_bin = body.startswith("[[ binary data ") and body.endswith("]]")
                     entries.append({
                         "raw": line,
-                        "id": cid.strip(),
                         "preview": preview,
-                        "blob_low": f"{cid} {preview}".lower(),
+                        "blob_low": preview.lower(),
                         "is_bin": is_bin,
                     })
             except FileNotFoundError:
@@ -1719,10 +1811,16 @@ def main():
         def _rebuild_list(self, keep_idx=None):
             raw_q = self.entry.get_text().strip().lower()
             tokens = [t for t in raw_q.split() if t]
-            self.filtered = [
+            vadj = self.scroll.get_vadjustment()
+            prev_scroll = vadj.get_value() if (vadj is not None and keep_idx is not None) else 0.0
+
+            matches = [
                 item for item in self.entries
                 if not tokens or all(t in item["blob_low"] for t in tokens)
-            ][:80]
+            ]
+            total_matches = len(matches)
+            self.filtered = matches[:80]
+            self._populated_all = (not raw_q)
             if not self.filtered:
                 self.idx = None
             elif keep_idx is not None:
@@ -1730,30 +1828,27 @@ def main():
             else:
                 self.idx = 0
 
-            self._clear_rows()
             if raw_q:
-                n = len(self.filtered)
-                self.count_lbl.set_text(f"{n} match" if n == 1 else f"{n} matches")
+                self.count_lbl.set_text(f"{total_matches} match" if total_matches == 1 else f"{total_matches} matches")
             else:
                 n = len(self.entries)
                 self.count_lbl.set_text(f"{n} entry" if n == 1 else f"{n} entries")
 
+            self._clear_rows()
             if not self.filtered:
-                msg = "Clipboard history is empty" if not self.entries else "No matching clipboard entries"
-                empty = Gtk.Label(label=msg)
-                empty.add_css_class("sm-empty")
-                empty.set_halign(Gtk.Align.CENTER)
-                self.list_box.append(empty)
+                self._empty_lbl.set_text("Clipboard history is empty" if not self.entries else "No matching clipboard entries")
+                self.list_box.append(self._empty_lbl)
                 return
 
             for i, item in enumerate(self.filtered):
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
                 row.add_css_class("sm-row")
+                row._sm_idx = i
                 if self.idx is not None and i == self.idx:
                     row.add_css_class("selected")
 
                 icons = ("image-x-generic-symbolic", "insert-image-symbolic") if item["is_bin"] else ("edit-paste-symbolic", "edit-copy-symbolic")
-                icon_w = make_symbolic_icon(self.coord.icon_theme, icons, "*" if item["is_bin"] else "-", 18)
+                icon_w = make_symbolic_icon(self.coord.icon_theme, icons, "*" if item["is_bin"] else "-", 16)
                 icon_w.add_css_class("clip-icon")
                 icon_w.set_valign(Gtk.Align.CENTER)
                 row.append(icon_w)
@@ -1765,12 +1860,6 @@ def main():
                 text_lbl.set_ellipsize(Pango.EllipsizeMode.END)
                 text_lbl.set_single_line_mode(True)
                 row.append(text_lbl)
-
-                if item["is_bin"] or item["id"]:
-                    badge = Gtk.Label(label="img" if item["is_bin"] else f"#{item['id']}")
-                    badge.add_css_class("sm-keycap")
-                    badge.set_valign(Gtk.Align.CENTER)
-                    row.append(badge)
 
                 del_btn = Gtk.Button()
                 del_btn.add_css_class("clip-del")
@@ -1793,17 +1882,19 @@ def main():
                 click.connect("pressed", _on_row_click)
                 row.add_controller(click)
 
-                motion = Gtk.EventControllerMotion()
-                motion.connect("enter", lambda _m, _x, _y, ix=i: self._select(ix, scroll=False))
-                motion.connect("leave", lambda _m, ix=i: self._leave_row(ix))
-                row.add_controller(motion)
-
                 self.list_box.append(row)
                 self.rows.append(row)
 
-            vadj = self.scroll.get_vadjustment()
             if vadj is not None:
-                vadj.set_value(0.0)
+                if keep_idx is None:
+                    vadj.set_value(0.0)
+                else:
+                    def _restore_scroll():
+                        if vadj is not None:
+                            max_v = max(0.0, vadj.get_upper() - vadj.get_page_size())
+                            vadj.set_value(min(prev_scroll, max_v))
+                        return GLib.SOURCE_REMOVE
+                    GLib.idle_add(_restore_scroll)
 
         def _copy_async(self, raw_line):
             def _worker():
@@ -1857,6 +1948,7 @@ def main():
             except (subprocess.SubprocessError, OSError) as exc:
                 print(f"sysmenu-daemon: cliphist delete failed: {exc}", file=sys.stderr, flush=True)
             self.entries = [e for e in self.entries if e["raw"] != item["raw"]]
+            self._last_hist_sig = tuple(e["raw"] for e in self.entries)
             self._rebuild_list(keep_idx=idx)
 
         def _wipe_all(self):
@@ -1865,17 +1957,25 @@ def main():
             except (subprocess.SubprocessError, OSError) as exc:
                 print(f"sysmenu-daemon: cliphist wipe failed: {exc}", file=sys.stderr, flush=True)
             self.entries = []
+            self._last_hist_sig = ()
             self._rebuild_list()
 
         def show(self):
             self.coord.prepare_show(self.name)
-            self.entry.remove_css_class("hovered")
             self._load_history()
+            hist_sig = tuple(e["raw"] for e in self.entries)
+            unchanged = (hist_sig == self._last_hist_sig)
+            self._last_hist_sig = hist_sig
             if self.entry.get_text():
                 self.entry.set_text("")
-            else:
+            elif not unchanged or not self._populated_all:
                 self._rebuild_list()
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
+            else:
+                self._select(0 if self.filtered else None, scroll=False)
+                vadj = self.scroll.get_vadjustment()
+                if vadj is not None:
+                    vadj.set_value(0.0)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
             self.win.set_visible(True)
             self.win.present()
             self.entry.grab_focus()
@@ -1903,41 +2003,21 @@ def main():
 
     class KeybindsPanel(_SearchPanelBase):
         name = "keybinds"
+        _track_hover_selection = False
 
         def __init__(self, coord):
             self._init_search_card(
-                coord, "sysmenu-keybinds", "Keybind Cheatsheet",
-                "Filter by shortcut, action, or category...", 760, 430, 480, 2,
+                coord, "sysmenu-keybinds", "Keybinds...", 720, 410, 460, 2,
             )
-            self._rebuild_list()
-
-        def _rebuild_list(self):
-            raw_q = self.entry.get_text().strip().lower()
-            tokens = [t for t in raw_q.split() if t]
-            matches = [
-                (cat, keys, desc)
-                for cat, keys, desc in KEYBINDS
-                if not tokens or all(t in f"{cat} {keys} {desc}".lower() for t in tokens)
-            ]
-            self._clear_rows()
-            self.idx = None
-            self.count_lbl.set_text(f"{len(matches)} / {len(KEYBINDS)} binds")
-
-            if not matches:
-                empty = Gtk.Label(label="No matching keybinds")
-                empty.add_css_class("sm-empty")
-                empty.set_halign(Gtk.Align.CENTER)
-                self.list_box.append(empty)
-                return
-
-            for i, (cat, keys, desc) in enumerate(matches):
+            self._kb_items = []
+            for cat, keys, desc in KEYBINDS:
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
                 row.add_css_class("sm-row")
 
                 badge = Gtk.Label(label=cat)
                 badge.add_css_class("kb-cat")
                 badge.add_css_class(f"cat-{cat.lower()}")
-                badge.set_xalign(0.5)
+                badge.set_xalign(0)
                 row.append(badge)
 
                 keys_lbl = Gtk.Label(label=keys)
@@ -1955,23 +2035,47 @@ def main():
                 desc_lbl.set_single_line_mode(True)
                 row.append(desc_lbl)
 
-                motion = Gtk.EventControllerMotion()
-                motion.connect("enter", lambda _m, _x, _y, ix=i: self._select(ix, scroll=False))
-                motion.connect("leave", lambda _m, ix=i: self._leave_row(ix))
-                row.add_controller(motion)
-
                 self.list_box.append(row)
-                self.rows.append(row)
+                self._kb_items.append((row, f"{cat} {keys} {desc}".lower()))
 
+            self._empty_lbl = Gtk.Label(label="No matching keybinds")
+            self._empty_lbl.add_css_class("sm-empty")
+            self._empty_lbl.set_halign(Gtk.Align.CENTER)
+            self._empty_lbl.set_visible(False)
+            self.list_box.append(self._empty_lbl)
+            self._rebuild_list()
+
+        def _rebuild_list(self):
+            raw_q = self.entry.get_text().strip().lower()
+            tokens = [t for t in raw_q.split() if t]
+            self._select(None, scroll=False)
+            visible_rows = []
+            for row, blob in self._kb_items:
+                match = (not tokens) or all(t in blob for t in tokens)
+                row.set_visible(match)
+                if match:
+                    row._sm_idx = len(visible_rows)
+                    visible_rows.append(row)
+            self.rows = visible_rows
+            if raw_q:
+                self.count_lbl.set_text(f"{len(visible_rows)} / {len(KEYBINDS)} binds")
+            else:
+                self.count_lbl.set_text(f"{len(KEYBINDS)} binds")
+            self._empty_lbl.set_visible(not visible_rows)
             vadj = self.scroll.get_vadjustment()
             if vadj is not None:
                 vadj.set_value(0.0)
 
         def show(self):
             self.coord.prepare_show(self.name)
-            self.entry.remove_css_class("hovered")
-            self.entry.set_text("") if self.entry.get_text() else self._select(None, scroll=False)
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
+            if self.entry.get_text():
+                self.entry.set_text("")
+            else:
+                self._select(None, scroll=False)
+                vadj = self.scroll.get_vadjustment()
+                if vadj is not None:
+                    vadj.set_value(0.0)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
             self.win.set_visible(True)
             self.win.present()
             self.entry.grab_focus()
@@ -1991,45 +2095,33 @@ def main():
             self.rows = []
             self.idx = 0
 
-            self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             self.card.add_css_class("sm-card")
-            self.card.set_size_request(440, -1)
-            self.card.set_halign(Gtk.Align.CENTER)
-            self.card.set_valign(Gtk.Align.CENTER)
+            self.card.set_size_request(380, -1)
 
             hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             hdr.add_css_class("sm-header")
             title = Gtk.Label(label="Screenshot")
             title.add_css_class("sm-title")
             title.set_xalign(0)
-            title.set_hexpand(True)
-            sub = Gtk.Label(label="~/Pictures/Screenshots")
-            sub.add_css_class("sm-count")
             hdr.append(title)
-            hdr.append(sub)
             self.card.append(hdr)
 
-            for i, (label, desc, key, icons, _args, _delay_ms) in enumerate(SHOT_ACTIONS):
-                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=11)
+            for i, (label, _desc, key, icons, _args, _delay_ms) in enumerate(SHOT_ACTIONS):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
                 row.add_css_class("sm-row")
                 if i == 0:
                     row.add_css_class("selected")
 
-                icon_w = make_symbolic_icon(coord.icon_theme, icons, key.upper(), 20)
+                icon_w = make_symbolic_icon(coord.icon_theme, icons, key.upper(), 16)
                 icon_w.add_css_class("shot-icon")
                 row.append(icon_w)
 
-                text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-                text_col.set_hexpand(True)
                 lbl = Gtk.Label(label=label)
                 lbl.add_css_class("sm-row-title")
                 lbl.set_xalign(0)
-                sub_lbl = Gtk.Label(label=desc)
-                sub_lbl.add_css_class("sm-row-sub")
-                sub_lbl.set_xalign(0)
-                text_col.append(lbl)
-                text_col.append(sub_lbl)
-                row.append(text_col)
+                lbl.set_hexpand(True)
+                row.append(lbl)
 
                 cap = Gtk.Label(label=key)
                 cap.add_css_class("sm-keycap")
@@ -2048,21 +2140,11 @@ def main():
                 self.card.append(row)
                 self.rows.append(row)
 
-            footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            footer.add_css_class("sm-footer")
-            hint = Gtk.Label(label="Key shortcut or Enter to capture  ·  Esc close")
-            hint.add_css_class("sm-hint")
-            hint.set_xalign(0)
-            hint.set_hexpand(True)
-            footer.append(hint)
-            self.card.append(footer)
-
-            self.backdrop.set_center_widget(self.card)
+            self.win.set_child(self.card)
 
             key_ctrl = Gtk.EventControllerKey()
             key_ctrl.connect("key-pressed", lambda _c, kv, _kc, _st: coord.safe_call(self.name, self._on_key, kv) or False)
             self.win.add_controller(key_ctrl)
-            self._attach_backdrop_click(self.card)
 
         def _select(self, idx):
             self.rows[self.idx].remove_css_class("selected")
@@ -2081,7 +2163,7 @@ def main():
         def show(self):
             self.coord.prepare_show(self.name)
             self._select(0)
-            apply_fullscreen_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
+            apply_centered_layer(self.win, LayerShell.Layer.OVERLAY, LayerShell.KeyboardMode.EXCLUSIVE)
             self.win.set_visible(True)
             self.win.present()
             self.coord.flush()
@@ -2259,9 +2341,11 @@ def main():
 
             self.css_provider = Gtk.CssProvider()
             self.apply_style(read_menu_style())
-            Gtk.StyleContext.add_provider_for_display(self.display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            Gtk.StyleContext.add_provider_for_display(self.display, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
             self.cache = DesktopCache(self.icon_theme)
+            self.menu_backdrop = MenuBackdropPanel(self)
+            self.modal_panels = {"power", "launcher", "clipboard", "keybinds", "screenshot"}
             self.panels = {
                 "power": PowerPanel(self),
                 "tray": TrayBackdropPanel(self),
@@ -2307,10 +2391,24 @@ def main():
                     except Exception as exc:
                         print(f"sysmenu-daemon: error hiding {self.active_panel}: {exc}", file=sys.stderr, flush=True)
             self.active_panel = target_name
+            if target_name in self.modal_panels:
+                self.menu_backdrop.show()
+            else:
+                self.menu_backdrop.hide()
 
         def mark_hidden(self, panel_name):
             if self.active_panel == panel_name:
                 self.active_panel = None
+                self.menu_backdrop.hide()
+
+        def close_active_modal(self):
+            if self.active_panel in self.modal_panels:
+                panel = self.panels.get(self.active_panel)
+                if panel is not None:
+                    self.safe_call(self.active_panel, panel.hide)
+                    return
+            self.menu_backdrop.hide()
+            self.flush()
 
         def close_all(self):
             for name, panel in self.panels.items():
@@ -2318,6 +2416,7 @@ def main():
                     panel.hide(instant=True, from_coordinator=True)
                 except Exception as exc:
                     print(f"sysmenu-daemon: close_all failed on {name}: {exc}", file=sys.stderr, flush=True)
+            self.menu_backdrop.hide()
             self.active_panel = None
 
         def safe_call(self, panel_name, fn, *args):
@@ -2333,6 +2432,7 @@ def main():
                         pass
                 if self.active_panel == panel_name:
                     self.active_panel = None
+                self.menu_backdrop.hide()
                 if panel_name == "alttab":
                     reset_hypr_submap()
                 now = time.monotonic()
@@ -2347,7 +2447,14 @@ def main():
 
         def apply_style(self, style_name=None):
             self.menu_style = read_menu_style(style_name)
-            css_text = CSS + (CSS_ORIGINAL_OVERRIDES if self.menu_style == "original" else "")
+            if self.menu_style == "original":
+                css_text = CSS + "\n" + CSS_SOLID_OVERRIDES + "\n" + CSS_BORDER_OVERRIDES
+            elif self.menu_style == "solid":
+                css_text = CSS + "\n" + CSS_SOLID_OVERRIDES
+            elif self.menu_style == "tinted":
+                css_text = CSS + "\n" + CSS_TINTED_OVERRIDES
+            else:
+                css_text = CSS
             if hasattr(self.css_provider, "load_from_string"):
                 self.css_provider.load_from_string(css_text)
             else:
@@ -2368,7 +2475,7 @@ def main():
             elif head == "reload-apps":
                 self.cache.refresh_async(
                     force=True,
-                    on_done=lambda: self.safe_call("launcher", self.panels["launcher"]._rebuild_list),
+                    on_done=lambda: self.safe_call("launcher", self.panels["launcher"].invalidate_cache),
                 )
             elif head == "ping":
                 write_pong(arg)

@@ -9,7 +9,7 @@ command -v cage >/dev/null 2>&1 || pkgs+=(cage)
 if ! /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk' 2>/dev/null; then
     pkgs+=(python3-gi gir1.2-gtk-4.0)
 fi
-if command -v fc-list >/dev/null 2>&1 && ! fc-list | grep -qi "JetBrains Mono"; then
+if command -v fc-list >/dev/null 2>&1 && ! fc-list : family 2>/dev/null | grep -i "JetBrains Mono" >/dev/null; then
     pkgs+=(fonts-jetbrains-mono)
 fi
 if [ "${#pkgs[@]}" -gt 0 ]; then
@@ -42,7 +42,9 @@ if [ -z "$GREETER_STYLE" ] && [ -r "$HOME/.config/sysmenu/style" ]; then
     GREETER_STYLE="$(tr -d '[:space:]' < "$HOME/.config/sysmenu/style" 2>/dev/null || true)"
 fi
 case "${GREETER_STYLE,,}" in
-    original|solid|bordered) GREETER_STYLE="original" ;;
+    original|bordered) GREETER_STYLE="original" ;;
+    solid|opaque|flat) GREETER_STYLE="solid" ;;
+    tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) GREETER_STYLE="tinted" ;;
     *) GREETER_STYLE="glass" ;;
 esac
 printf '%s\n' "$GREETER_STYLE" | sudo tee /etc/greetd/style >/dev/null
@@ -68,6 +70,16 @@ for ext in png jpg jpeg webp; do
         break
     fi
 done
+if [ "$GREETER_STYLE" = "tinted" ]; then
+    sudo sed -i '/^box#body {/,/^}/ s|background-color: rgba(24, 24, 37, [0-9.]\+);|background-color: rgba(24, 24, 37, 0.82);|' /etc/greetd/gtkgreet.css
+elif [ "$GREETER_STYLE" = "solid" ]; then
+    sudo sed -i '/^box#body {/,/^}/ s|background-color: rgba(24, 24, 37, [0-9.]\+);|background-color: rgba(24, 24, 37, 1.0);|' /etc/greetd/gtkgreet.css
+elif [ "$GREETER_STYLE" = "original" ]; then
+    sudo sed -i \
+        -e '/^box#body {/,/^}/ s|background-color: rgba(24, 24, 37, [0-9.]\+);|background-color: rgba(24, 24, 37, 1.0);|' \
+        -e '/^box#body {/,/^}/ s|border: none;|border: 2px solid #cba6f7;|' \
+        /etc/greetd/gtkgreet.css
+fi
 if [ -n "$wall_installed" ]; then
     sudo sed -i "s|file:///etc/greetd/wall\\.png|file://${wall_installed}|g" /etc/greetd/gtkgreet.css
 else

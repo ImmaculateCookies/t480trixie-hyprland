@@ -129,29 +129,31 @@ prompt_menu_options() {
 
     if [ -z "${MENU_STYLE:-}" ]; then
         if [ -t 0 ]; then
-            if [ "$default_style" = "original" ]; then
-                printf "System menu style: [1] Glass (borderless frosted + blur)  [2] Original (solid + mauve border) [2]: "
-                read -r menu_choice || true
-                case "${menu_choice:-2}" in
-                    1|glass|g|G|frosted|blur) MENU_STYLE="glass" ;;
-                    *) MENU_STYLE="original" ;;
-                esac
-            else
-                printf "System menu style: [1] Glass (borderless frosted + blur)  [2] Original (solid + mauve border) [1]: "
-                read -r menu_choice || true
-                case "${menu_choice:-1}" in
-                    2|original|o|O|solid|bordered) MENU_STYLE="original" ;;
-                    *) MENU_STYLE="glass" ;;
-                esac
-            fi
+            local def_num="1"
+            case "$default_style" in
+                tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) def_num="2" ;;
+                solid|opaque|flat) def_num="3" ;;
+                original|bordered) def_num="4" ;;
+            esac
+            printf "System menu & login style: [1] Glass (clear blur)  [2] Tinted (half-clear blur)  [3] Solid (full opaque, no border)  [4] Original (solid + mauve border) [%s]: " "$def_num"
+            read -r menu_choice || true
+            case "${menu_choice:-$def_num}" in
+                1|glass|g|G|frosted|blur) MENU_STYLE="glass" ;;
+                2|tinted|t|T|half|half-clear|semi|smoke|smoked|translucent|borderless) MENU_STYLE="tinted" ;;
+                3|solid|s|S|opaque|flat) MENU_STYLE="solid" ;;
+                4|original|o|O|bordered) MENU_STYLE="original" ;;
+                *) MENU_STYLE="$default_style" ;;
+            esac
         else
             MENU_STYLE="$default_style"
         fi
     fi
-    case "$MENU_STYLE" in
+    case "${MENU_STYLE,,}" in
         glass|frosted|blur) MENU_STYLE="glass" ;;
-        original|solid|bordered) MENU_STYLE="original" ;;
-        *) echo "Invalid MENU_STYLE='$MENU_STYLE' (use 'glass' or 'original')." >&2; exit 1 ;;
+        tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) MENU_STYLE="tinted" ;;
+        solid|opaque|flat) MENU_STYLE="solid" ;;
+        original|bordered) MENU_STYLE="original" ;;
+        *) echo "Invalid MENU_STYLE='$MENU_STYLE' (use 'glass', 'tinted', 'solid', or 'original')." >&2; exit 1 ;;
     esac
     echo "System menu style: $MENU_STYLE"
 
@@ -184,6 +186,7 @@ run_component() {
             if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
                 systemctl --user daemon-reload >/dev/null 2>&1 || true
             fi
+            "$HOME/.local/bin/sysmenu" style "${MENU_STYLE:-glass}" >/dev/null 2>&1 || true
             if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
                 "$HOME/.local/bin/sysmenu" restart || echo "Warning: sysmenu-daemon failed to start. Run: sysmenu logs"
             fi
@@ -221,8 +224,10 @@ run_component() {
             mkdir -p "$C/gtk-3.0" "$C/gtk-4.0" "$HOME/.local/bin"
             install_cfg "config/gtk/settings.ini" "$C/gtk-3.0/settings.ini"
             install_cfg "config/gtk/settings.ini" "$C/gtk-4.0/settings.ini"
+            install_cfg "config/gtk/gtk-3.0.css" "$C/gtk-3.0/gtk.css"
+            install_cfg "config/gtk/gtk-4.0.css" "$C/gtk-4.0/gtk.css"
             install_bin "bin/apply-theme"
-            if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -x "$HOME/.local/bin/apply-theme" ]; then
+            if [ -x "$HOME/.local/bin/apply-theme" ]; then
                 "$HOME/.local/bin/apply-theme" >/dev/null 2>&1 || true
             fi
             ;;

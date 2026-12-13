@@ -6,6 +6,111 @@ A structured log of what was added, changed, removed, and fixed across the **Thi
 
 ---
 
+## [2026-12-13] — Flat Repo/Zip Root, Thunar GTK3 Polish, Save Button Shadow & Brave Menu Scaling
+
+### Changed
+- **Repository & `.zip` structure:** Removed the redundant `t480trixie-hyprland-modularbestsave/` subfolder and duplicate root `sync-appimages` script—moving `install.sh`, `lib/`, `modules/`, `config/`, `bin/`, `COMPONENTS.md`, and `MODULAR_STRUCTURE.md` directly to repository root alongside `screenshots/` and all documentation so both `.zip` downloads extract cleanly into one flat root layout without split folders.
+
+### Fixed
+- **`config/gtk/gtk-3.0.css` (`Thunar` minimal Catppuccin Mocha polish):**
+  - Styled `window.thunar toolbar#location-toolbar`, `window.thunar toolbar button`, `window.thunar entry`, `window.thunar .path-bar` / `button.path-bar-button`, folder `notebook` tabs, list `treeview.view header button`, and minimal pill scrollbars so the location/address bar is solid Crust/Mantle (`#11111b`/`#181825`) instead of gray Adwaita-dark.
+  - Aligned `@theme_selected_bg_color` (`#3c3857`) and `@theme_selected_fg_color` (`#cdd6f4`) with `.view:selected` / `entry selection` rules so selected items and text keep sharp readability instead of washing out.
+  - Added full-specificity `.rubberband` / `rubberband` overrides with `background-image: none` for `window.thunar .standard-view .view` and `iconview` so mouse-drag multi-selection draws a translucent Mauve outline (`rgba(203, 166, 247, 0.16)` + `1px solid #cba6f7`) instead of a solid black box.
+- **`config/gtk/gtk-3.0.css` & `config/gtk/gtk-4.0.css` (Brave `Save` button):** Stripped Adwaita-dark's `text-shadow` / `-gtk-icon-shadow` and softened `.suggested-action` / `.destructive-action` weight to `600` across dialogs and `filechooser` windows so `Save` button text renders crisp single-weight `#11111b` on `#cba6f7`.
+- **`bin/apply-theme` (Brave 3-bar popup scaling & startup stall fix):** Upgraded Chromium/Brave Wayland overrides (`*-flags.conf`, `~/.config/BraveSoftware/Brave-Browser/brave-flags.conf`, `~/.local/share/applications/*.desktop`, and `~/.local/bin/*` wrappers) to launch with `--ozone-platform=wayland --disable-features=WaylandPerSurfaceScale` when Wayland is active, with atomic writes, CRLF normalization, broken-symlink safety, guarded empty wrapper arrays, and a direct non-blocking FIFO+lock+session check instead of stalling `reload-apps` during installer runs or login.
+- **`config/gtk/gtk-4.0.css`, `bin/apply-greeter`, `bin/sysmenu`, `bin/sync-appimages`, `bin/tray-drawer-toggle`, `bin/rec-toggle`, & `install.sh` (Crash & `pipefail` audit fixes):** Removed invalid GTK4 `-gtk-icon-shadow: none;` properties from `gtk-4.0.css` (`text-shadow: none;` preserved); fixed `fc-list | grep -qi` `SIGPIPE` (`141`) false failure under `set -euo pipefail` in `bin/apply-greeter`; added `sysmenu reload-apps --if-running` (used by `bin/sync-appimages` so it never spawns `sysmenu-daemon` unexpectedly); guarded `| head -n1` pipelines and `pkill`/`notify-send` in `sysmenu`, `tray-drawer-toggle`, and `rec-toggle`; and guarded `_parts` empty-array expansions in `install.sh` `--only`/`--skip` parsing.
+
+---
+
+## [2026-12-12] — Narrow Popup Centering & Float Anchored In-App Menus in Place
+
+### Fixed
+- **`bin/apply-theme`, `modules/{01-hyprland,05-scripts,06-theming}.sh`, `lib/common.sh`:** Fixed Brave's 3-bar menu rendering oversized while keeping crisp non-pixelated text on the 12-inch 1080p `@ 1.25x` screen: `ELECTRON_OZONE_PLATFORM_HINT=auto` does not apply to Chromium browsers, so Brave remained on XWayland where `xwayland.force_zero_scaling = true` kept the main window crisp at `1.0x` while double-scaling X11 popup menus. `apply-theme` now enables `--ozone-platform-hint=auto` for Chromium-family browsers (`brave-browser`, `chromium`, `google-chrome`, `vivaldi`, `microsoft-edge`, `opera`) via `*-flags.conf`, `~/.local/share/applications/*.desktop` overrides, and `~/.local/bin` wrappers so Brave runs natively on Wayland with proportional `1.25x` `xdg_popup` menus matching Firefox ESR.
+- **`config/hypr/hyprland.lua`:** Split interactive popup handling cleanly so anchored in-app menus (such as Brave's 3-bar hamburger menu and toolbar extension bubbles) neither jump to the center nor get tiled oversized by `dwindle`:
+  - Removed the `floating-popups-center` (`match = { float = true }, center = true`) catch-all rule, removed `[Pp]opup` / `[Ss]ettings` / `[Pp]references` from centering rules, and moved `xdg_tag` `popup|menu|popover|bubble|tooltip` (`xdg-tag-inapp-popups-float`), `Extension: .*` (`chromium-extension-popups-float`), and untitled/generic-title browser popups (`browser-untitled-popups-float` + `has_existing_pid_window` Lua guard) into **`float = true, center = false`** rules with no resize—keeping anchored menus on the side at natural size while automatically un-floating real `Ctrl+N` browser windows once `window.title` updates to a document tab.
+  - Preserved floating, `<= 1080x740` dimension clamping (`1000x680` dynamic clamp), and screen centering strictly for genuine separate dialog windows (`modal = true`, `xdg-tag-dialogs-center`, `xdg-desktop-portal*`, `hyprland-share-picker`, polkit/`pinentry`/`gcr-prompter`/`zenity`/`yad`, explicit separate dialogs like `Save File`/`Open File`/`Clear browsing data`/auth/confirm prompts, and late-title separate dialogs via `hl.on("window.open" | "window.title")`) alongside top-right `opensnitch-prompt` (`center = false`).
+
+### Docs (`GUARDRAILS.md`, `COMPONENTS.md`, `Debian_13_and_Hyprland_on_ThinkPad_T480.md`)
+- Documented the **separate dialog window (float + clamp + center) vs anchored in-app popup (float in place, `center = false`)** split in `GUARDRAILS.md` (with Mistake Log guidance warning against both blanket centering and leaving browser menus un-floated/tiled).
+- Recorded current hardware test coverage and **leave-as-is policy**: verified primarily with **Brave** (plus **Firefox ESR**, where both separate-window popups and the anchored 3-bar menu worked cleanly); broader third-party app popup behavior remains untested and the current rules are kept as-is until specific popup issues appear.
+
+---
+
+## [2026-12-11] — New Feature Scope (`flush` + Border `on` + `solid` First) & Expanded System Boundary
+
+### Changed (Docs)
+- **Maintainer & AI style target (`GUARDRAILS.md`, `README.md`, `COMPONENTS.md`, `Debian_13_and_Hyprland_on_ThinkPad_T480.md`):** Documented that upcoming features target only the active **`flush` Waybar + outer border `on` + `solid` menu/login** profile (`WAYBAR_STYLE=flush`, `WAYBAR_BORDER=1`, `MENU_STYLE=solid`) first to keep maintenance focused while preserving existing style options.
+- **Expanded system styling boundary (`GUARDRAILS.md`, `COMPONENTS.md`):** Formally added **File manager (`Thunar`)**, **Firefox (`firefox-esr`)**, **interactive popups triggered after app actions** (user-invoked dialogs/pickers/context menus—distinct from sudden popups), and the **OpenSnitch prompt popup** (`opensnitch-ui`, classified as a sudden/automatic popup alongside `mako`) to the in-scope customizable system; other external apps remain dark-theme-only.
+
+### Fixed
+- **Interactive app popup detection, centering & styling (`config/hypr/hyprland.lua`, `config/xdg-desktop-portal/hyprland-portals.conf`, `config/gtk/gtk-{3.0,4.0}.css`, `bin/sysmenu-daemon`, `config/greetd/t480-greeter`, `modules/{01-hyprland,06-theming}.sh`, `lib/common.sh`):**
+  - Enabled `XDG_CURRENT_DESKTOP=Hyprland`, `XDG_SESSION_TYPE=wayland`, `XDG_SESSION_DESKTOP=Hyprland`, `QT_QPA_PLATFORM="wayland;xcb"`, `MOZ_ENABLE_WAYLAND=1`, `ELECTRON_OZONE_PLATFORM_HINT=auto`, and `xwayland = { force_zero_scaling = true }` in `hyprland.lua`, synced systemd/D-Bus activation env vars at startup, and added `config/xdg-desktop-portal/hyprland-portals.conf` (`default=hyprland;gtk`, `org.freedesktop.impl.portal.FileChooser=gtk`) so Brave, Chrome, Firefox, Electron, and Flatpaks reliably spawn Catppuccin-styled file dialogs without hangs.
+  - Added static `hl.window_rule` dialog matchers, `hl.on("window.open" | "window.title" | "window.destroy")` Lua hooks (clamping oversized dialogs `<= 1080x740` and excluding browser tabs, terminals, and shell overlays), and explicit `center = false` on `opensnitch-prompt` so OpenSnitch stays pinned top-right under Waybar (later narrowed in `[2026-12-12]` to exclude anchored in-app menus/bubbles).
+  - Added `config/gtk/gtk-3.0.css` and `config/gtk/gtk-4.0.css` (installed via `modules/06-theming.sh` and `run_component gtk`) styling context menus, popovers, dropdowns, tooltips, `Thunar`, GTK3/GTK4 file choosers, switches/checks/progressbars/tabs, and `AdwDialog`/dialogs in `#181825`/`#1e1e2e` with `#313244` borders and `#cba6f7` mauve accents, and raised `sysmenu-daemon` and `t480-greeter` CSS providers to `Gtk.STYLE_PROVIDER_PRIORITY_USER + 1` so user `gtk-4.0/gtk.css` never collides with system overlays.
+
+---
+
+## [2026-12-11] — `tinted` (Half-Clear Blur) & Full `solid` (Opaque) `sysmenu` / Login Styles
+
+### Added & Changed
+- **4 selectable menu & boot-login styles (`MENU_STYLE=glass|tinted|solid|original`):**
+  - **`glass` (default):** Clear borderless frosted glass (`0.52–0.55` alpha + Hyprland Kawase blur / `FrostedCardGlass` `push_blur(24.0)`).
+  - **`tinted`:** Adjusted half-clear dark tint (`0.78–0.82` card alpha, `0.28` backdrop dim, `border: none`) with **blur enabled** (`blur = true, ignore_alpha = 0.45` in Hyprland, `FrostedCardGlass` in `t480-greeter`, `0.82` `gtkgreet.css` fallback) so subtle wallpaper colors diffuse softly behind deep high-contrast cards.
+  - **`solid`:** True full solid Catppuccin Mocha (`#181825` 100% opaque, `border: none`, zero blur) across **only `sysmenu` overlays and boot login (`t480-greeter` / `gtkgreet`)**.
+  - **`original`:** Full solid `#181825` cards with the classic `2px solid #cba6f7` border and zero blur.
+- **`bin/sysmenu-daemon`, `bin/sysmenu`, `config/greetd/t480-greeter`, `bin/apply-greeter`, `lib/common.sh`, `install.sh`, `modules/{01-hyprland,07-system}.sh`:** Factored `CSS_TINTED_OVERRIDES` / `TINTED_CSS_OVERRIDES`, switched `CSS_SOLID_OVERRIDES` / `SOLID_CSS_OVERRIDES` to true `#181825`, kept Hyprland & `FrostedCardGlass` blur enabled for both `glass` and `tinted`, normalized `[0-9.]+` alpha in `gtkgreet_norm()`, and updated `prompt_menu_options()` to 4 choices.
+- **`src/components/DesktopSimulator.tsx`, `src/data/repoData.ts`, & docs:** Updated the `Menus:` preview switcher to `Glass | Tinted | Solid | Original` across all 7 overlays, synced `sysmenu status` and app count readouts in the live preview, and synced `COMPONENTS.md`, `MODULAR_STRUCTURE.md`, `GUARDRAILS.md`, `README.md`, and `Debian_13_and_Hyprland_on_ThinkPad_T480.md`.
+
+### Fixed
+- **`config/greetd/t480-greeter` & `bin/sysmenu`:** Added explicit `:hover`/`:focus`/`:checked`/`:active` rules for `dropdown.greeter-session > button` and `button.greeter-cancel` in `TINTED_CSS_OVERRIDES` and `SOLID_CSS_OVERRIDES` (preventing fallback to translucent `greeter.css` hover states), and made `set_menu_style()`'s `hyprland.lua` blur-insertion regex tolerant of optional whitespace before `}`.
+
+---
+
+## [2026-12-11] — Minimal `sysmenu` Element & Text Layout Across All Styles
+
+### Changed
+- **`bin/sysmenu-daemon` (`glass`, `solid`, & `original`):** Simplified all 6 overlay layouts to match a cohesive minimalist style across every menu theme (`original` retains only its `2px` outer card frame):
+  - **Minimal `>` search prompt:** Replaced top title headers (`Apps`, `Clipboard History`, `Keybind Cheatsheet`) and gray-bordered input boxes with an icon-aligned mauve `>` glyph + transparent borderless `Gtk.Entry` (`Apps...`, `Clipboard...`, `Keybinds...`, including `:backdrop` and `entry > text` resets) and inline top-right item counts (`X apps`, `X entries`, `X binds` / `X matches`) having zero background fill or edge borders across hover/focus/active states.
+  - **`ClipboardPanel` (`Super + V`):** Removed side `#id` / `img` badges, removed the `"Clipboard History"` header, and removed the bottom divider footer; kept the top-right `X entries` count alongside `[icon] [single-line preview] [trash icon]` and full keyboard shortcuts (`Enter`, `Ctrl+Del`, `Ctrl+Shift+Del`, `Esc`).
+  - **`LauncherPanel`, `KeybindsPanel`, `ScreenshotPanel`, `PowerPanel`, & `AltTabPanel`:** Simplified rows to crisp single-line layouts without subtitle clutter, footer bars, pill badge backgrounds, or row/tile border outlines (flat soft fill + `#cba6f7` text highlight on selection, with `Screenshot` header aligned flush to row icons).
+- **`src/components/DesktopSimulator.tsx`, `src/data/repoData.ts`, & docs:** Synced all 6 interactive `sysmenu` simulator overlays across `Glass`, `Solid`, and `Original`, fixed clipboard search filtering / trash index clamping / empty Keybinds state / Power hover icon tints, updated `COMPONENTS.md`, `GUARDRAILS.md`, and screenshot/fuzzel notes, and preserved `.savepoints/pre-minimal-sysmenu.tar.gz`.
+
+---
+
+## [2026-12-10] — New `solid` Style (Opaque, Borderless) for `sysmenu` & Boot Greeter
+
+### Added
+- **Third selectable menu/login style (`MENU_STYLE=solid`):** Mixes `glass` and `original`—renders opaque solid Catppuccin Mocha cards with **zero outer border and zero blur** across **only `sysmenu` overlays and the boot login greeter** (`t480-greeter` + `gtkgreet` fallback), leaving Waybar, `mako`, `kitty`, window borders, and `OpenSnitch` untouched.
+- **`bin/sysmenu-daemon` & `config/greetd/t480-greeter`:** Factored `CSS_SOLID_OVERRIDES` + `CSS_BORDER_OVERRIDES` (`box.sm-card`, `box.pwr-dock`, `box.alttab-card`) and `SOLID_CSS_OVERRIDES` + `BORDER_CSS_OVERRIDES` (`box.greeter-card`), disabling `box-shadow` and `FrostedCardGlass` / Kawase blur cleanly in `solid` mode.
+- **`bin/sysmenu`, `bin/apply-greeter`, & `lib/common.sh`:** Added `sysmenu style solid`, separated `solid` from `original` across all style parsers, patched fallback `gtkgreet.css` `box#body` per style, and added `[2] Solid (opaque, no border)` to `prompt_menu_options()`.
+- **`src/components/DesktopSimulator.tsx`, `src/data/repoData.ts`, & docs:** Added `Solid` to the interactive `Menus:` preview switcher across all 7 `sysmenu` and `greeter` overlays and synced `COMPONENTS.md`, `MODULAR_STRUCTURE.md`, `README.md`, `Debian_13_and_Hyprland_on_ThinkPad_T480.md`, and `GUARDRAILS.md`.
+
+### Fixed
+- **`modules/01-hyprland.sh`:** Fixed `MENU_STYLE` check (`!= "glass"` instead of `= "original"`) so installing with `MENU_STYLE=solid` also strips Kawase blur rules from `hyprland.lua` on first run.
+- **`modules/07-system.sh`:** Added `gtkgreet_norm()` before comparing `$C/greetd/gtkgreet.css` against `/etc/greetd/gtkgreet.css` so legitimate `apply-greeter` patches (wallpaper path and `solid`/`original` card styles) no longer trigger false update prompts on repeat runs.
+
+---
+
+## [2026-12-10] — `glass` Hover/Scroll Performance Optimization & Installer Sync Fixes
+
+### Optimized
+- **`bin/sysmenu-daemon`:**
+  - **Compact `OVERLAY` windows + separate unblurred backdrop (`MenuBackdropPanel` / `sysmenu-backdrop`):** Separated the multi-monitor `0.22`-alpha dim scrim onto an unblurred `TOP`-layer `sysmenu-backdrop` surface so `LauncherPanel`, `ClipboardPanel`, `KeybindsPanel`, `ScreenshotPanel`, and `PowerPanel` allocate compact centered `OVERLAY` surfaces (~8x smaller swapchain and compositor blur region per hover/scroll repaint on Intel UHD 620).
+  - **Zero CSS transitions / Gaussian shadow repaints:** Removed all CSS `transition:` rules and GSK `box-shadow` spreads across both `glass` and `original` themes, and switched search-box focus styling to pure CSS `:focus-within` (removing per-widget motion-controller `.hovered` churn).
+  - **Single scroll-guarded pointer motion controller & widget pooling:** Replaced 60–80 per-row `Gtk.EventControllerMotion` instances with one pointer-delta (`>= 2px`) + `100ms` post-scroll debounced `EventControllerMotion` on `ScrolledWindow` (`KeybindsPanel` skips hover `.selected` mutation). Added reusable row pooling in `LauncherPanel` (`invalidate_cache()` on refresh), `cliphist` fingerprint caching + 220-char row text cap + scroll-position preservation on delete in `ClipboardPanel`, prebuilt visibility-filtered rows in `KeybindsPanel`, and instant hide in `PowerPanel` (eliminating mid-fade `ignore_alpha` blur pop-off).
+- **`config/hypr/hyprland.lua`:** Tuned Kawase blur from `size = 7, passes = 3` to `size = 5, passes = 2` (33% fewer shader passes on UHD 620) and added `hl.layer_rule({ match = { namespace = "sysmenu-backdrop" }, no_anim = true })` without blur above the 6 blurred card rules.
+- **`config/greetd/{greeter.css,t480-greeter}`:** Removed CSS `transition:` rules and large `box-shadow` spreads inside `cage`, lowered `FrostedCardGlass` blur radius from `28.0` to `24.0`, and removed unused `preview_timer`.
+
+### Fixed
+- **`bin/sysmenu-daemon` (`SysMenuCoordinator.close_active_modal`):** Stopped passing positional `True` to `panel.hide()`, which previously passed `True` as `cmd` into `PowerPanel.hide(self, cmd=None, ...)`.
+- **`modules/05-scripts.sh` & `lib/common.sh`:** Automatically synced `hyprland.lua` `sysmenu-*` blur rules via `bin/sysmenu style "${MENU_STYLE:-glass}"` during `scripts` and `--only sysmenu` installs.
+- **`modules/07-system.sh`:** Included `/etc/greetd/style` in the greeter diff check so switching `MENU_STYLE` prompts cleanly to re-apply `/etc/greetd`.
+
+### Added
+- **`src/components/DesktopSimulator.tsx`:** Added the `1px` `#313244` Waybar outer border line (`border` for `Rounded`, `border-b` for `Flush`, enabled by default) and an interactive `Border: On | Off` switcher in the preview toolbar.
+
+---
+
 ## [2026-12-09] — Logout / Re-Login `sysmenu` Lifecycle Audit & Bugfixes
 
 ### Fixed

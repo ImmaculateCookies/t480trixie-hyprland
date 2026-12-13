@@ -8,7 +8,7 @@ This guide installs Debian 13 "trixie" over Windows, then sets up **Hyprland 0.5
 
 ## Previews
 
-Real screenshots captured on a ThinkPad T480 (1920x1080 at `1.25` scaling) running Debian 13 "trixie", Hyprland 0.55, and the Catppuccin Mocha setup.
+Real screenshots captured on a ThinkPad T480 (12-inch 1920x1080 panel at `1.25` scaling) running Debian 13 "trixie", Hyprland 0.55, and the Catppuccin Mocha setup.
 
 ### Clean desktop & rounded Waybar
 
@@ -20,19 +20,19 @@ Real screenshots captured on a ThinkPad T480 (1920x1080 at `1.25` scaling) runni
 
 ![GTK4 sysmenu app launcher over Thunar](screenshots/2026-12-09_09-11-33.png)
 
-*Preloaded GTK4 (`gtk4-layer-shell`) `Apps` overlay rendered over Thunar with glowing mauve search bar, cached `.desktop` / `Papirus-Dark` icons, and `tty` badges for terminal tools like `btop++`.*
+*Earlier 2026-12-09 capture of the GTK4 (`gtk4-layer-shell`) `Apps` overlay rendered over Thunar (current `sysmenu-daemon` uses the minimal borderless `>` prompt, top-right count, and single-line rows).*
 
 ### Keybind cheatsheet (`Super + /`)
 
 ![GTK4 searchable Keybind Cheatsheet overlay](screenshots/2026-12-09_09-10-23.png)
 
-*Instant searchable GTK4 cheatsheet listing all 50 Hyprland bindings with color-coded category badges.*
+*Earlier 2026-12-09 capture of the searchable GTK4 cheatsheet listing all 50 Hyprland bindings (updated with the minimal `>` prompt and unboxed color-coded category labels).*
 
 ### Screenshot menu (`Super + S`)
 
 ![GTK4 Screenshot action card with single-key shortcuts](screenshots/2026-12-09_09-11-41.png)
 
-*Centered GTK4 Screenshot card with single-keystroke shortcuts (`f`, `c`, `r`, `s`, `w`, `3`, `5`) spawning detached `grim`/`slurp` captures to `~/Pictures/Screenshots`.*
+*Earlier 2026-12-09 capture of the centered GTK4 Screenshot card with single-keystroke shortcuts (`f`, `c`, `r`, `s`, `w`, `3`, `5`) spawning detached `grim`/`slurp` captures to `~/Pictures/Screenshots` (updated with minimal single-line rows).*
 
 ### Dwindle tiling & compact `Alt + Tab` switcher
 
@@ -242,14 +242,16 @@ Every overwritten file is automatically backed up alongside the target as `<file
 | `~/.config/fuzzel/fuzzel.ini` | Optional dmenu fallback styling (legacy `Super + V` fallback) |
 | `~/.config/mako/config` | Notifications and volume/brightness OSD bars |
 | `~/.config/kitty/kitty.conf` | Translucent terminal and Catppuccin Mocha palette |
-| `~/.config/{gtk-3.0,gtk-4.0,qt5ct,qt6ct}` | Unified Catppuccin Mocha / Adwaita-dark palette |
+| `~/.config/{gtk-3.0,gtk-4.0,qt5ct,qt6ct}` | Unified Catppuccin Mocha palette + Thunar & interactive popup/dialog CSS + Brave/Chromium Wayland flags |
 | `~/.local/bin/sysmenu*` & helpers | Unified GTK4 daemon, controller (`sysmenu`), shims, `screenshot`, `osd`, `apply-*` |
 
 ### Make it yours
 
 - **Wallpaper:** Save an image as `~/Pictures/wall.png` (transparent PNGs keep the `#1e1e2e` backdrop) or `~/Pictures/wall.jpg`, then reload (`Super + Ctrl + Shift + M` or log back in).
-- **Display scaling:** `hyprland.lua` defaults to `scale = 1.25` for crisp 1080p text; edit it to `1` unscaled or `1.5` for WQHD.
+- **Display scaling:** `hyprland.lua` defaults to `scale = 1.25` for crisp text on the 12-inch 1080p panel; edit it to `1` unscaled or `1.5` for WQHD.
 - **Waybar style:** `install.sh` lets you pick **Rounded** (default floating bar) or **Flush** (full-width flat bar) and toggle the subtle outer border line (`WAYBAR_BORDER=1`).
+- **Menu & login style:** `MENU_STYLE` (`glass` clear blur, `tinted` half-clear blur, `solid` full opaque borderless, or `original` bordered) styles only `sysmenu` overlays and the boot login greeter (`apply-greeter`); switch live on the desktop with `sysmenu style [glass|tinted|solid|original]`.
+- **New feature target:** Upcoming features are added and tested first for **Flush** Waybar (`WAYBAR_STYLE=flush`) with the outer border **On** (`WAYBAR_BORDER=1`) and **Solid** menus/login (`MENU_STYLE=solid`), while all existing style variants remain intact.
 - **Keybinds:** See [`KEYBINDS.md`](./KEYBINDS.md) or press `Super + /` anytime on the desktop for the live searchable list of all 50 bindings.
 
 Hyprland 0.55 reloads `hyprland.lua` on save. Run `hyprctl configerrors` if an edit behaves unexpectedly.
@@ -258,15 +260,15 @@ Hyprland 0.55 reloads `hyprland.lua` on save. Run `hyprctl configerrors` if an e
 
 ## 6. Using it day to day
 
-- **System menus (`sysmenu-daemon`):** `Super + D` (Apps), `Super + V` (Clipboard History), `Super + /` (Keybinds), `Super + S` (Screenshot menu), `Super + X` (Power dock), `Alt + Tab` (MRU window switcher), and the tray click catcher all live inside one preloaded 0%-idle-CPU GTK4 daemon (`~/.local/bin/sysmenu-daemon`), supporting both borderless frosted `glass` (default) and bordered `original` styles via `sysmenu style`.
+- **System menus (`sysmenu-daemon`):** `Super + D` (Apps), `Super + V` (Clipboard History), `Super + /` (Keybinds), `Super + S` (Screenshot menu), `Super + X` (Power dock), `Alt + Tab` (MRU window switcher), and the tray click catcher all live inside one preloaded 0%-idle-CPU GTK4 daemon (`~/.local/bin/sysmenu-daemon`), supporting borderless `glass` (clear blur default), borderless `tinted` (half-clear blur), full opaque borderless `solid`, and bordered `original` styles via `sysmenu style`.
 - **Waybar & tray drawer:** The top bar keeps status readouts clean (`VOL`, `LUX`, `WIFI`, `CPU`, `RAM`, `B0`, `B1`). Click **`WIFI`** to launch `nm-connection-editor`. Click **`...`** on the far right to toggle the floating tray drawer (`udiskie`, `blueman-applet`, `opensnitch-ui`); there is no `X` close button—click anywhere on the screen or press `Esc` to dismiss it.
 - **Resetting frozen menus cleanly:** Press **`Super + Ctrl + Shift + M`** or run `sysmenu restart` in a terminal. It resets `sysmenu-daemon`, `mako`, the tray drawer, and Hyprland's submap (`hl.dsp.submap("reset")`) without disturbing any open application windows. Run `sysmenu status` or `sysmenu logs` to inspect health.
 - **Screen recording:** `Super + Shift + R` records a `slurp` region; `Super + Ctrl + R` records the full screen; press the same binding again to stop. Videos save to `~/Videos`.
-- **Popups & dual battery:** Volume/brightness keys trigger `bin/osd` progress bars via `mako`. `bin/battery-notify` averages `BAT0` + `BAT1` and alerts at 15% and 5% when discharging.
+- **Popups & dual battery:** Volume/brightness keys trigger `bin/osd` progress bars via `mako`. `bin/battery-notify` averages `BAT0` + `BAT1` and alerts at 15% and 5% when discharging. Separate interactive dialog windows (such as `Save File` / `Open File` portals, polkit prompts, and modals) automatically float, clamp `<= 1080x740`, and center, while anchored in-app menus (like Brave's or Firefox's 3-bar menu) float in place at their natural size (`apply-theme` also launches Chromium-family browsers natively on Wayland with `--disable-features=WaylandPerSurfaceScale` so 3-bar menus don't oversize at `1.25x`—quit and reopen Brave once after updating); tested so far primarily on Brave and Firefox ESR and kept as-is until specific third-party app popup issues arise.
 - **Clipboard history:** `Super + V` opens `ClipboardPanel` (`~/.local/bin/clipboard`) backed by `cliphist` (`Enter`/click copies via `wl-copy`, `Ctrl+Del`/trash removes an entry, `Ctrl+Shift+Del` clears history, `fuzzel --dmenu` preserved only as an emergency fallback).
 - **USB drives, images & archives:** `udiskie` auto-mounts removable drives in Thunar; `imv` handles images; File Roller + `7zip` handle archives.
 - **Boot splash (`apply-bootsplash`):** Offered at the end of `install.sh` (or run `~/.local/bin/apply-bootsplash`). Defaults to `LOGO=takkun`, `STYLE=ring`, `BG=crust`, `FADE=black`, and supports LUKS passphrase dots. Revert completely anytime with `~/.local/bin/apply-bootsplash --uninstall`.
-- **Graphical login (`apply-greeter`):** Upgrades `tuigreet` to the centered Catppuccin Mocha `cage` + `t480-greeter` frosted-glass login card (`greetd`, with `gtkgreet` fallback) using `~/Pictures/wall.*` if present.
+- **Graphical login (`apply-greeter`):** Upgrades `tuigreet` to the centered Catppuccin Mocha `cage` + `t480-greeter` login card (`greetd`, with `gtkgreet` fallback, styled to match `MENU_STYLE`: `glass`, `tinted`, `solid`, or `original`) using `~/Pictures/wall.*` if present.
 - **Firewall (`apply-firewall`):** Installs `ufw` + Wayland-safe `gufw-wayland` (launch from `Super + D`) + `OpenSnitch` configured with `ProcMonitorMethod = "proc"` (required on Debian 13 kernel 6.12) and pinned top-right Qt5 Catppuccin prompts.
 - **AppImage integration (`sync-appimages`):** Automatically indexes `~/Applications/*.appimage` binaries with extracted `.DirIcon` icons into `~/.local/share/applications/` so they appear in `Super + D`.
 

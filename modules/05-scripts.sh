@@ -38,7 +38,12 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     pkill -u "$(id -un)" -f '[l]ocal/bin/battery-notify' 2>/dev/null || true
     setsid "$HOME/.local/bin/battery-notify" >/dev/null 2>&1 </dev/null &
 
+    "$HOME/.local/bin/apply-theme" >/dev/null 2>&1 || true
+
+    "$HOME/.local/bin/sysmenu" style "${MENU_STYLE:-glass}" >/dev/null 2>&1 || true
     if ! "$HOME/.local/bin/sysmenu" restart; then
         echo "Warning: sysmenu-daemon failed to start. Run: sysmenu logs"
     fi
+else
+    "$HOME/.local/bin/sysmenu" style "${MENU_STYLE:-glass}" >/dev/null 2>&1 || true
 fi

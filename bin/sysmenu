@@ -6,8 +6,8 @@
 #   sysmenu open <power|launcher|clipboard|keybinds|screenshot|tray> [toggle|show|hide]
 #   sysmenu send <raw fifo command>
 #   sysmenu close
-#   sysmenu reload-apps
-#   sysmenu style [glass|original]
+#   sysmenu reload-apps [--if-running]
+#   sysmenu style [glass|tinted|solid|original]
 #   sysmenu start
 #   sysmenu stop
 #   sysmenu restart [--notify]
@@ -42,7 +42,9 @@ current_menu_style() {
     local raw=""
     [ -r "$STYLE_FILE" ] && raw="$(tr -d '[:space:]' < "$STYLE_FILE" 2>/dev/null || true)"
     case "${raw,,}" in
-        original|solid|bordered) printf 'original' ;;
+        original|bordered) printf 'original' ;;
+        solid|opaque|flat) printf 'solid' ;;
+        tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) printf 'tinted' ;;
         *) printf 'glass' ;;
     esac
 }
@@ -51,20 +53,22 @@ set_menu_style() {
     local req="${1:-}" target
     case "${req,,}" in
         glass|frosted|blur) target="glass" ;;
-        original|solid|bordered) target="original" ;;
+        tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) target="tinted" ;;
+        solid|opaque|flat) target="solid" ;;
+        original|bordered) target="original" ;;
         *)
-            echo "Usage: sysmenu style [glass|original]" >&2
+            echo "Usage: sysmenu style [glass|tinted|solid|original]" >&2
             return 1
             ;;
     esac
     mkdir -p "$(dirname "$STYLE_FILE")"
     printf '%s\n' "$target" > "$STYLE_FILE"
     if [ -f "$HYPR_CFG" ]; then
-        if [ "$target" = "original" ]; then
+        if [ "$target" = "glass" ] || [ "$target" = "tinted" ]; then
             sed -i -E '/namespace = "sysmenu-(power|launcher|clipboard|keybinds|screenshot|alttab)"/ s/, blur = true, ignore_alpha = [0-9.]+//g' "$HYPR_CFG"
+            sed -i -E 's/(match = \{ namespace = "sysmenu-(power|launcher|clipboard|keybinds|screenshot|alttab)" \}, no_anim = true)[[:space:]]*\}/\1, blur = true, ignore_alpha = 0.45 }/' "$HYPR_CFG"
         else
             sed -i -E '/namespace = "sysmenu-(power|launcher|clipboard|keybinds|screenshot|alttab)"/ s/, blur = true, ignore_alpha = [0-9.]+//g' "$HYPR_CFG"
-            sed -i -E 's/(match = \{ namespace = "sysmenu-(power|launcher|clipboard|keybinds|screenshot|alttab)" \}, no_anim = true) \}/\1, blur = true, ignore_alpha = 0.45 }/' "$HYPR_CFG"
         fi
         if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
             hyprctl reload >/dev/null 2>&1 || true
@@ -336,7 +340,7 @@ show_status() {
     local dpid mpid tpid supervisor ping_state
     dpid="$(pgrep -u "$ME" -fn '[l]ocal/bin/sysmenu-daemon' 2>/dev/null || true)"
     mpid="$(pgrep -u "$ME" -xn mako 2>/dev/null || true)"
-    tpid="$(tray_popup_pids | head -n1)"
+    tpid="$(tray_popup_pids | head -n1 || true)"
 
     if has_systemd_unit && systemctl --user is-active --quiet "$UNIT" 2>/dev/null; then
         supervisor="systemd --user ($UNIT)"
@@ -411,6 +415,10 @@ case "$cmd" in
         reset_submap
         ;;
     reload-apps)
+        if [ "${1:-}" = "--if-running" ]; then
+            send_fifo "reload-apps" || true
+            exit 0
+        fi
         if send_fifo_ensure "reload-apps"; then
             echo "sysmenu: app list refresh scheduled."
         else

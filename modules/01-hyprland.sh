@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
 # Section 01: Hyprland core configs, idle/lock, and Alt+Tab client shim.
 
-mkdir -p "$C/hypr" "$HOME/.local/bin" "$HOME/Pictures/Screenshots"
+mkdir -p "$C/hypr" "$C/xdg-desktop-portal" "$HOME/.local/bin" "$HOME/Pictures/Screenshots"
 
 install_cfg "config/hypr/hyprland.lua" "$C/hypr/hyprland.lua"
 install_cfg "config/hypr/hypridle.conf" "$C/hypr/hypridle.conf"
 install_cfg "config/hypr/hyprlock.conf" "$C/hypr/hyprlock.conf"
+install_cfg "config/xdg-desktop-portal/hyprland-portals.conf" "$C/xdg-desktop-portal/hyprland-portals.conf"
 
 if [ "${WAYBAR_STYLE:-rounded}" = "flush" ]; then
     sed -i 's/\(move = { "monitor_w - window_w - 14", \)52 }/\146 }/' "$C/hypr/hyprland.lua"
 fi
 
-if [ "${MENU_STYLE:-glass}" = "original" ]; then
+if [ "${MENU_STYLE:-glass}" != "glass" ] && [ "${MENU_STYLE:-glass}" != "tinted" ]; then
     sed -i 's/, blur = true, ignore_alpha = 0\.45//g' "$C/hypr/hyprland.lua"
 fi
 
 # Window screenshots need jq
 command -v jq >/dev/null || echo "Warning: jq is missing. Run: sudo apt install -y jq"
 install_bin "bin/alttab"
+install_bin "bin/apply-theme"
+"$HOME/.local/bin/apply-theme" >/dev/null 2>&1 || true
 
 # Remove deprecated standalone binaries when upgrading from older installs
 rm -f "$HOME/.local/bin/window-switcher" "$HOME/.local/bin/alttab-daemon"

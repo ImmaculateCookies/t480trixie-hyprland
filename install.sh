@@ -36,7 +36,7 @@ ALL_COMPONENTS=(
     "mako:Notification & OSD daemon config (~/.config/mako/config)"
     "kitty:Translucent Catppuccin Mocha terminal config"
     "fuzzel:Optional Catppuccin Mocha dmenu fallback config"
-    "gtk:GTK 3/4 settings + gsettings apply-theme sync"
+    "gtk:GTK 3/4 settings, Catppuccin popup/dialog CSS + apply-theme"
     "qt:Qt5 (qt5ct) and Qt6 (qt6ct) Catppuccin Mocha color palettes"
     "greeter-apply:Install and apply unified t480-greeter + cage login screen to /etc/greetd"
     "bootsplash:Install and run Catppuccin Mocha Plymouth boot splash (Takkun)"
@@ -66,7 +66,7 @@ Environment overrides:
   RICE_REMOTE=1       Force remote fetch from GitHub
   WAYBAR_STYLE        rounded | flush (default: $DEFAULT_WAYBAR_STYLE)
   WAYBAR_BORDER       0 | 1 outer border line (default: $DEFAULT_WAYBAR_BORDER)
-  MENU_STYLE          glass | original (default: $DEFAULT_MENU_STYLE)
+  MENU_STYLE          glass | tinted | solid | original (default: $DEFAULT_MENU_STYLE)
   INSTALL_HYPRMOD=1   Also install HyprMod GTK settings app via pipx
 
 Examples:
@@ -116,23 +116,23 @@ while [ "$#" -gt 0 ]; do
         --only)
             [ "$#" -ge 2 ] || { echo "Missing argument for --only" >&2; exit 1; }
             IFS=',' read -r -a _parts <<< "$2"
-            SELECTED_TARGETS+=("${_parts[@]}")
+            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
             shift 2
             ;;
         --only=*)
             IFS=',' read -r -a _parts <<< "${1#--only=}"
-            SELECTED_TARGETS+=("${_parts[@]}")
+            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
             shift
             ;;
         --skip)
             [ "$#" -ge 2 ] || { echo "Missing argument for --skip" >&2; exit 1; }
             IFS=',' read -r -a _parts <<< "$2"
-            SKIPPED_SECTIONS+=("${_parts[@]}")
+            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
             shift 2
             ;;
         --skip=*)
             IFS=',' read -r -a _parts <<< "${1#--skip=}"
-            SKIPPED_SECTIONS+=("${_parts[@]}")
+            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
             shift
             ;;
         -s|--select|--interactive)

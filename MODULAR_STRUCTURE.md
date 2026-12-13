@@ -1,6 +1,6 @@
 # Modular Repository Layout
 
-This folder splits the ThinkPad T480 Hyprland setup into standalone config files, helper scripts, and section installers so you can edit individual files cleanly in GitHub or locally. It retires the old monolithic `rice-setup-custom.sh` in favor of `install.sh` + section scripts.
+This repository places the ThinkPad T480 Hyprland installer, docs, standalone config files, helper scripts, and section installers directly at the repo root so you can edit or extract individual files cleanly without nested subfolders. It retires the old monolithic `rice-setup-custom.sh` in favor of `install.sh` + section scripts.
 
 For a clear component-by-component breakdown for future maintainers, see [`COMPONENTS.md`](./COMPONENTS.md).
 
@@ -20,6 +20,7 @@ modules/
   07-system.sh               # Package check, optional HyprMod, Plymouth, firewall
 config/
   hypr/                      # hyprland.lua, hypridle.conf, hyprlock.conf
+  xdg-desktop-portal/        # hyprland-portals.conf (FileChooser=gtk + hyprland)
   greetd/                    # t480-greeter, greeter.css, gtkgreet.css, config.toml, launch-*
   waybar/
     rounded/                 # config.jsonc, style.css, tray-popup.jsonc (default)
@@ -29,10 +30,12 @@ config/
   fuzzel/                    # fuzzel.ini (optional Catppuccin dmenu fallback config)
   mako/                      # config (notification & OSD daemon)
   kitty/                     # kitty.conf
-  gtk/                       # settings.ini (copied to gtk-3.0 and gtk-4.0)
+  gtk/                       # settings.ini, gtk-3.0.css, gtk-4.0.css (Thunar + popup/dialog CSS)
   qt6ct/                     # qt6ct.conf + colors/catppuccin-mocha.conf
   qt5ct/                     # qt5ct.conf + colors/catppuccin-mocha.conf
 bin/                         # sysmenu, sysmenu-daemon, shims & helpers (~/.local/bin/)
+screenshots/                 # Hardware verification screenshots (full zip)
+*.md                         # README, COMPONENTS, MODULAR_STRUCTURE, GUARDRAILS, CHANGELOG, KEYBINDS, guide
 ```
 
 ## Unified System Menus Architecture (`sysmenu`)
@@ -70,14 +73,15 @@ All interactive overlays stay preloaded in one shared 0%-idle-CPU GTK4 + `gtk4-l
 |  sysmenu-daemon  (Single Preloaded GTK4 + gtk4-layer-shell Process)          |
 |                                                                             |
 |  +---------------------------+    +--------------------------------------+  |
-|  | SysMenuCoordinator        |    | 7 Preloaded Layer-Shell Overlays     |  |
+|  | SysMenuCoordinator        |    | 6 Compact Menus + 2 Backdrops        |  |
 |  | - active_panel exclusion  |--->| 1. LauncherPanel   (Super + D)       |  |
 |  | - safe_call auto-recovery |    | 2. ClipboardPanel  (Super + V)       |  |
-|  | - DesktopCache (.desktop) |    | 3. KeybindsPanel   (Super + / / F1)  |  |
+|  | - DesktopCache + row pool |    | 3. KeybindsPanel   (Super + / / F1)  |  |
 |  | - Hyprland .socket2.sock  |    | 4. ScreenshotPanel (Super + S)       |  |
 |  |   (auto-dismisses tray on |    | 5. PowerPanel      (Super + X)       |  |
 |  |    workspace/focus shift) |    | 6. AltTabPanel     (Alt + Tab)       |  |
-|  |                           |    | 7. TrayBackdrop    (0.01 alpha catch)|  |
+|  |                           |    | + MenuBackdrop (unblurred dim scrim) |  |
+|  |                           |    | + TrayBackdrop (0.01 alpha catch)    |  |
 |  +---------------------------+    +--+------------------+----------------+  |
 +--------------------------------------|------------------|-------------------+
                                        |                  |
@@ -98,7 +102,7 @@ All interactive overlays stay preloaded in one shared 0%-idle-CPU GTK4 + `gtk4-l
 
 ```bash
 sysmenu status        # Check PID, menu style, supervisor, and FIFO health
-sysmenu style glass   # Switch live between glass (blur) and original (bordered)
+sysmenu style glass   # Switch live between glass (blur), tinted (half-clear blur), solid (full opaque), or original (bordered)
 sysmenu restart       # Safely reset sysmenu-daemon, mako, tray popup, and submap
 sysmenu restart-ui    # Restart only sysmenu-daemon (leaves mako & tray untouched)
 sysmenu reload-apps   # Re-scan .desktop entries immediately
@@ -115,7 +119,7 @@ Run directly from GitHub (`Fenringo/t480trixie-hyprland`, branch `development`) 
 curl -fsSL https://raw.githubusercontent.com/Fenringo/t480trixie-hyprland/development/install.sh | bash
 ```
 
-Or download and run interactively (prompts for Waybar style `rounded`/`flush`, outer border, system menu style `glass`/`original`, greeter, firewall, and Plymouth splash):
+Or download and run interactively (prompts for Waybar style `rounded`/`flush`, outer border, system menu style `glass`/`tinted`/`solid`/`original`, greeter, firewall, and Plymouth splash):
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/Fenringo/t480trixie-hyprland/development/install.sh

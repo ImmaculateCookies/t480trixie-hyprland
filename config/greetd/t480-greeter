@@ -1,10 +1,11 @@
 #!/usr/bin/python3
 """Catppuccin Mocha unified GTK4 greeter for greetd (cage + Wayland).
 
-Displays clock, User, Password, and Session in a single centered, borderless
-frosted-glass card proportioned for 1920x1080 displays while speaking
-greetd-ipc(7) over GREETD_SOCK (with safe preview mode when unset).
-Also supports MENU_STYLE=original via /etc/greetd/style.
+Displays clock, User, Password, and Session in a single centered card
+proportioned for 1920x1080 displays while speaking greetd-ipc(7) over
+GREETD_SOCK (with safe preview mode when unset).
+Supports MENU_STYLE=glass (default, clear blur), tinted (half-clear blur),
+solid (full opaque, no border), and original (solid + mauve border) via /etc/greetd/style.
 """
 import argparse
 import glob
@@ -63,7 +64,6 @@ label.greeter-clock {
 }
 overlay.greeter-card-shell {
     border-radius: 16px;
-    box-shadow: 0 20px 56px rgba(17, 17, 27, 0.42);
 }
 box.greeter-card {
     background-color: rgba(24, 24, 37, 0.52);
@@ -132,14 +132,55 @@ label.greeter-status {
 }
 """
 
-ORIGINAL_CSS_OVERRIDES = """
+TINTED_CSS_OVERRIDES = """
 .greeter-scrim {
-    background-image: linear-gradient(180deg, rgba(30, 30, 46, 0.56), rgba(17, 17, 27, 0.74));
+    background-image: linear-gradient(180deg, rgba(30, 30, 46, 0.44), rgba(17, 17, 27, 0.64));
 }
 box.greeter-card {
-    background-color: rgba(24, 24, 37, 0.94);
-    border: 2px solid #cba6f7;
-    box-shadow: 0 24px 64px rgba(17, 17, 27, 0.78);
+    background-color: rgba(24, 24, 37, 0.82);
+    border: none;
+    box-shadow: none;
+}
+entry.greeter-entry,
+passwordentry.greeter-entry,
+dropdown.greeter-session > button {
+    background-color: rgba(49, 50, 68, 0.72);
+    border: 1.5px solid rgba(69, 71, 90, 0.88);
+}
+entry.greeter-entry:focus-within,
+passwordentry.greeter-entry:focus-within {
+    background-color: rgba(49, 50, 68, 0.88);
+    border-color: #cba6f7;
+}
+dropdown.greeter-session > button:hover,
+dropdown.greeter-session > button:focus,
+dropdown.greeter-session > button:checked {
+    background-color: rgba(56, 58, 80, 0.86);
+    border-color: #cba6f7;
+}
+button.greeter-cancel {
+    border: 1.5px solid rgba(69, 71, 90, 0.88);
+    color: #bac2de;
+}
+button.greeter-cancel:hover,
+button.greeter-cancel:focus {
+    background-color: rgba(49, 50, 68, 0.78);
+    border-color: #6c7086;
+    color: #cdd6f4;
+}
+button.greeter-cancel:active {
+    background-color: rgba(69, 71, 90, 0.88);
+}
+"""
+
+SOLID_CSS_OVERRIDES = """
+.greeter-scrim {
+    background-image: linear-gradient(180deg, rgba(30, 30, 46, 0.58), rgba(17, 17, 27, 0.78));
+}
+box.greeter-card {
+    background-color: #181825;
+    border: none;
+    box-shadow: none;
 }
 entry.greeter-entry,
 passwordentry.greeter-entry,
@@ -152,9 +193,30 @@ passwordentry.greeter-entry:focus-within {
     background-color: #313244;
     border-color: #cba6f7;
 }
+dropdown.greeter-session > button:hover,
+dropdown.greeter-session > button:focus,
+dropdown.greeter-session > button:checked {
+    background-color: #45475a;
+    border-color: #cba6f7;
+}
 button.greeter-cancel {
     border: 2px solid #45475a;
     color: #a6adc8;
+}
+button.greeter-cancel:hover,
+button.greeter-cancel:focus {
+    background-color: #313244;
+    border-color: #6c7086;
+    color: #cdd6f4;
+}
+button.greeter-cancel:active {
+    background-color: #45475a;
+}
+"""
+
+BORDER_CSS_OVERRIDES = """
+box.greeter-card {
+    border: 2px solid #cba6f7;
 }
 """
 
@@ -172,8 +234,13 @@ def read_greeter_style():
     if not raw:
         lines = _read_lines(GREETER_STYLE_FILE)
         raw = lines[0] if lines else ""
-    if raw.strip().lower() in ("original", "solid", "bordered"):
+    norm = raw.strip().lower()
+    if norm in ("original", "bordered"):
         return "original"
+    if norm in ("solid", "opaque", "flat"):
+        return "solid"
+    if norm in ("tinted", "half", "half-clear", "semi", "smoke", "smoked", "translucent", "borderless"):
+        return "tinted"
     return "glass"
 
 
@@ -262,7 +329,7 @@ class FrostedCardGlass(Gtk.Widget):
         tex_rect.init(ox, oy, dw, dh)
 
         snapshot.push_rounded_clip(rounded)
-        snapshot.push_blur(28.0)
+        snapshot.push_blur(24.0)
         snapshot.append_texture(self.texture, tex_rect)
         snapshot.pop()
         snapshot.pop()
@@ -328,7 +395,6 @@ class GreeterWindow:
         self.aborted = False
         self.challenge_answer = ""
         self.challenge_event = threading.Event()
-        self.preview_timer = None
 
         self._load_css(css_path)
 
@@ -390,7 +456,7 @@ class GreeterWindow:
         card_shell.set_overflow(Gtk.Overflow.HIDDEN)
         card_shell.set_halign(Gtk.Align.CENTER)
 
-        if self.style_mode == "glass" and HAS_GSK_BLUR and wall_texture is not None:
+        if self.style_mode in ("glass", "tinted") and HAS_GSK_BLUR and wall_texture is not None:
             glass_bg = FrostedCardGlass(overlay, wall_texture)
         else:
             glass_bg = Gtk.Box()
@@ -496,6 +562,15 @@ class GreeterWindow:
         else:
             self.user_entry.grab_focus()
 
+    def _apply_style_overrides(self, css_text):
+        if self.style_mode == "original":
+            return css_text + "\n" + SOLID_CSS_OVERRIDES + "\n" + BORDER_CSS_OVERRIDES
+        if self.style_mode == "solid":
+            return css_text + "\n" + SOLID_CSS_OVERRIDES
+        if self.style_mode == "tinted":
+            return css_text + "\n" + TINTED_CSS_OVERRIDES
+        return css_text
+
     def _load_css(self, css_path):
         css_text = FALLBACK_CSS
         for candidate in (css_path, DEFAULT_CSS_FILE):
@@ -508,8 +583,7 @@ class GreeterWindow:
                         break
                 except OSError:
                     pass
-        if self.style_mode == "original":
-            css_text = css_text + "\n" + ORIGINAL_CSS_OVERRIDES
+        css_text = self._apply_style_overrides(css_text)
 
         display = Gdk.Display.get_default()
         if display is None:
@@ -521,18 +595,18 @@ class GreeterWindow:
             else:
                 provider.load_from_data(css_text.encode("utf-8"))
             Gtk.StyleContext.add_provider_for_display(
-                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
             )
         except Exception as exc:
             print(f"t480-greeter: CSS load error, using fallback: {exc}", file=sys.stderr, flush=True)
             fallback = Gtk.CssProvider()
-            fb_text = FALLBACK_CSS + ("\n" + ORIGINAL_CSS_OVERRIDES if self.style_mode == "original" else "")
+            fb_text = self._apply_style_overrides(FALLBACK_CSS)
             if hasattr(fallback, "load_from_string"):
                 fallback.load_from_string(fb_text)
             else:
                 fallback.load_from_data(fb_text.encode("utf-8"))
             Gtk.StyleContext.add_provider_for_display(
-                display, fallback, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                display, fallback, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
             )
 
     def _update_clock(self):
@@ -621,9 +695,6 @@ class GreeterWindow:
         return self.sessions[0]
 
     def on_cancel(self):
-        if self.preview_timer is not None:
-            GLib.source_remove(self.preview_timer)
-            self.preview_timer = None
         if self.awaiting_challenge:
             self.aborted = True
             self.awaiting_challenge = False

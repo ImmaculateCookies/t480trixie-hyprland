@@ -1,0 +1,710 @@
+/* Catppuccin Mocha interactive popups, dialogs, menus, Thunar, and accents for GTK 3 (minimal + crisp) */
+
+@define-color theme_fg_color #cdd6f4;
+@define-color theme_text_color #cdd6f4;
+@define-color theme_bg_color #1e1e2e;
+@define-color theme_base_color #181825;
+@define-color theme_selected_bg_color #3c3857;
+@define-color theme_selected_fg_color #cdd6f4;
+@define-color unfocused_selected_bg_color #313244;
+@define-color unfocused_selected_fg_color #cdd6f4;
+@define-color insensitive_bg_color #181825;
+@define-color insensitive_fg_color #6c7086;
+@define-color insensitive_base_color #181825;
+@define-color theme_unfocused_fg_color #a6adc8;
+@define-color theme_unfocused_text_color #a6adc8;
+@define-color theme_unfocused_bg_color #1e1e2e;
+@define-color theme_unfocused_base_color #181825;
+@define-color borders #313244;
+@define-color unfocused_borders #313244;
+@define-color warning_color #f9e2af;
+@define-color error_color #f38ba8;
+@define-color success_color #a6e3a1;
+
+/* Strip Adwaita-dark legacy text/icon shadows so accent buttons (e.g. Save) stay single-weight crisp */
+button,
+button label,
+button image,
+menuitem,
+modelbutton,
+headerbar,
+headerbar label,
+.titlebar {
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+/* Context menus and dropdown menus */
+menu,
+.menu,
+.context-menu {
+  background-color: #181825;
+  color: #cdd6f4;
+  border: 1px solid #313244;
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: none;
+}
+
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem {
+  border-radius: 6px;
+  padding: 5px 10px;
+  color: #cdd6f4;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+menu menuitem:disabled,
+.menu menuitem:disabled {
+  color: #6c7086;
+}
+
+menu separator,
+.menu separator,
+popover separator {
+  background-color: #313244;
+  min-height: 1px;
+  margin: 4px 6px;
+}
+
+menu menuitem check:checked,
+menu menuitem radio:checked,
+popover check:checked,
+popover radio:checked,
+dialog checkbutton check:checked,
+dialog radiobutton radio:checked,
+messagedialog checkbutton check:checked,
+messagedialog radiobutton radio:checked,
+window.thunar checkbutton check:checked {
+  background-color: #cba6f7;
+  border-color: #cba6f7;
+  color: #11111b;
+}
+
+/* Popovers and dropdowns */
+popover,
+popover.background,
+.popover,
+combobox window menu {
+  background-color: #181825;
+  color: #cdd6f4;
+  border: 1px solid #313244;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: none;
+}
+
+popover.menu,
+popover.menu modelbutton {
+  border-radius: 6px;
+  color: #cdd6f4;
+}
+
+popover.menu modelbutton:hover,
+popover list row:hover,
+popover list row:selected {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+popover entry {
+  background-color: #11111b;
+  background-image: none;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  border-radius: 8px;
+}
+
+popover button {
+  background-color: #313244;
+  background-image: none;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  border-radius: 8px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+popover button:hover {
+  background-color: #45475a;
+  border-color: #cba6f7;
+}
+
+/* Tooltips */
+tooltip,
+tooltip.background {
+  background-color: #11111b;
+  color: #cdd6f4;
+  border: 1px solid #313244;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* Interactive dialogs, file choosers, and message prompts */
+dialog,
+messagedialog,
+window.dialog,
+filechooser {
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+}
+
+dialog headerbar,
+messagedialog headerbar,
+window.dialog headerbar,
+dialog .titlebar,
+messagedialog .titlebar {
+  background-color: #181825;
+  background-image: none;
+  color: #cdd6f4;
+  border-bottom: 1px solid #313244;
+  box-shadow: none;
+}
+
+dialog .dialog-action-box,
+messagedialog .dialog-action-area {
+  background-color: #181825;
+  border-top: 1px solid #313244;
+  padding: 8px 12px;
+}
+
+dialog button,
+messagedialog button,
+filechooser button,
+filechooser combobox button {
+  background-color: #313244;
+  background-image: none;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
+  border-radius: 8px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+dialog button:hover,
+messagedialog button:hover,
+filechooser button:hover,
+filechooser combobox button:hover {
+  background-color: #45475a;
+  border-color: #cba6f7;
+}
+
+button.suggested-action,
+button.suggested-action label,
+dialog button.suggested-action,
+dialog button.suggested-action label,
+messagedialog button.suggested-action,
+messagedialog button.suggested-action label,
+filechooser button.suggested-action,
+filechooser button.suggested-action label {
+  background-color: #cba6f7;
+  background-image: none;
+  color: #11111b;
+  border-color: #cba6f7;
+  font-weight: 600;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  box-shadow: none;
+}
+
+button.suggested-action:hover,
+dialog button.suggested-action:hover,
+messagedialog button.suggested-action:hover,
+filechooser button.suggested-action:hover {
+  background-color: #b4befe;
+  border-color: #b4befe;
+  color: #11111b;
+  text-shadow: none;
+}
+
+button.suggested-action:disabled,
+dialog button.suggested-action:disabled,
+filechooser button.suggested-action:disabled {
+  background-color: #45475a;
+  border-color: #45475a;
+  color: #a6adc8;
+  text-shadow: none;
+}
+
+button.destructive-action,
+button.destructive-action label,
+dialog button.destructive-action,
+dialog button.destructive-action label,
+messagedialog button.destructive-action,
+messagedialog button.destructive-action label,
+filechooser button.destructive-action,
+filechooser button.destructive-action label {
+  background-color: #f38ba8;
+  background-image: none;
+  color: #11111b;
+  border-color: #f38ba8;
+  font-weight: 600;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  box-shadow: none;
+}
+
+dialog notebook header,
+messagedialog notebook header {
+  background-color: #181825;
+  border-bottom: 1px solid #313244;
+}
+
+dialog notebook tab:checked,
+messagedialog notebook tab:checked {
+  color: #cba6f7;
+  border-bottom: 2px solid #cba6f7;
+}
+
+dialog switch:checked,
+popover switch:checked,
+window.thunar switch:checked {
+  background-color: #cba6f7;
+  border-color: #cba6f7;
+}
+
+dialog progressbar progress,
+dialog scale highlight,
+dialog levelbar block.filled {
+  background-color: #cba6f7;
+  border-color: #cba6f7;
+}
+
+/* File chooser interior (Save File / Open File across Brave, Firefox, portals, and apps) */
+filechooser headerbar,
+filechooser .titlebar {
+  background-color: #181825;
+  background-image: none;
+  color: #cdd6f4;
+  border-bottom: 1px solid #313244;
+  box-shadow: none;
+}
+
+filechooser .dialog-action-box {
+  background-color: #181825;
+  border-top: 1px solid #313244;
+  padding: 8px 12px;
+}
+
+filechooser placessidebar,
+filechooser placessidebar list,
+filechooser .sidebar {
+  background-color: #181825;
+  color: #cdd6f4;
+  border-right: 1px solid #313244;
+}
+
+filechooser placessidebar row:hover {
+  background-color: rgba(49, 50, 68, 0.6);
+  color: #cdd6f4;
+}
+
+filechooser placessidebar row:selected,
+filechooser placessidebar row:selected:focus {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+filechooser treeview.view,
+filechooser iconview.view {
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+}
+
+filechooser treeview.view:selected,
+filechooser iconview.view:selected {
+  background-color: #3c3857;
+  color: #cdd6f4;
+}
+
+filechooser treeview.view header button {
+  background-color: #181825;
+  background-image: none;
+  color: #a6adc8;
+  border-color: #313244;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+filechooser .path-bar button {
+  background-color: #181825;
+  background-image: none;
+  color: #cdd6f4;
+  border: 1px solid #313244;
+}
+
+filechooser .path-bar button:checked,
+filechooser .path-bar button:hover {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+filechooser actionbar,
+filechooser actionbar > revealer > box,
+filechooser .search-bar {
+  background-color: #181825;
+  border-top: 1px solid #313244;
+}
+
+filechooser paned > separator {
+  background-color: #313244;
+}
+
+dialog entry,
+messagedialog entry,
+filechooser entry {
+  background-color: #11111b;
+  background-image: none;
+  color: #cdd6f4;
+  caret-color: #cba6f7;
+  border: 1px solid #45475a;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* Thunar file manager (minimal Catppuccin Mocha system styling) */
+window.thunar,
+window.thunar paned,
+window.thunar scrolledwindow {
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+}
+
+window.thunar paned > separator {
+  background-color: #313244;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+window.thunar menubar,
+window.thunar toolbar,
+window.thunar toolbar#location-toolbar,
+window.thunar .location-bar,
+window.thunar headerbar,
+window.thunar statusbar,
+window.thunar infobar,
+window.thunar .search-bar {
+  background-color: #181825;
+  background-image: none;
+  color: #cdd6f4;
+  border-color: #313244;
+  box-shadow: none;
+}
+
+window.thunar menubar {
+  border-bottom: 1px solid #313244;
+}
+
+window.thunar menubar > menuitem {
+  color: #bac2de;
+  padding: 4px 8px;
+}
+
+window.thunar menubar > menuitem:hover {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+/* Location / Address Bar + Toolbar Buttons */
+window.thunar toolbar,
+window.thunar toolbar#location-toolbar,
+window.thunar .location-bar {
+  border-bottom: 1px solid #313244;
+  padding: 3px 6px;
+}
+
+window.thunar toolbar button,
+window.thunar toolbar#location-toolbar button,
+window.thunar .location-bar button {
+  background-color: transparent;
+  background-image: none;
+  color: #bac2de;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+window.thunar toolbar button:hover,
+window.thunar toolbar#location-toolbar button:hover,
+window.thunar .location-bar button:hover {
+  background-color: #313244;
+  color: #cdd6f4;
+  border-color: #45475a;
+}
+
+window.thunar toolbar button:checked,
+window.thunar toolbar#location-toolbar button:checked {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+window.thunar toolbar button:disabled,
+window.thunar toolbar#location-toolbar button:disabled {
+  color: #585b70;
+}
+
+/* Address entry (Ctrl+L / text location bar) & inline entries */
+window.thunar entry,
+window.thunar toolbar entry,
+window.thunar toolbar#location-toolbar entry,
+window.thunar .location-bar entry {
+  background-color: #11111b;
+  background-image: none;
+  color: #cdd6f4;
+  caret-color: #cba6f7;
+  border: 1px solid #313244;
+  border-radius: 6px;
+  box-shadow: none;
+  padding: 3px 8px;
+}
+
+window.thunar entry:focus,
+window.thunar toolbar entry:focus,
+window.thunar toolbar#location-toolbar entry:focus,
+window.thunar .location-bar entry:focus {
+  border-color: #cba6f7;
+  box-shadow: none;
+}
+
+/* Breadcrumb path-bar container & buttons */
+window.thunar .path-bar,
+window.thunar widget.path-bar,
+window.thunar toolbar#location-toolbar widget.linked.path-bar {
+  background-color: #11111b;
+  background-image: none;
+  border: 1px solid #313244;
+  border-radius: 6px;
+  padding: 1px;
+  box-shadow: none;
+}
+
+window.thunar .path-bar button,
+window.thunar toolbar#location-toolbar button.path-bar-button,
+window.thunar toolbar#location-toolbar widget.linked.path-bar button.path-bar-button {
+  background-color: transparent;
+  background-image: none;
+  color: #a6adc8;
+  border: none;
+  border-radius: 5px;
+  box-shadow: none;
+  padding: 2px 8px;
+}
+
+window.thunar .path-bar button:hover,
+window.thunar toolbar#location-toolbar button.path-bar-button:hover {
+  background-color: #313244;
+  color: #cdd6f4;
+}
+
+window.thunar .path-bar button:checked,
+window.thunar toolbar#location-toolbar button.path-bar-button:checked,
+window.thunar toolbar#location-toolbar widget.linked.path-bar button.toggle.path-bar-button:checked {
+  background-color: #313244;
+  color: #cba6f7;
+  font-weight: 600;
+}
+
+/* Sidebar */
+window.thunar placessidebar,
+window.thunar placessidebar list,
+window.thunar .sidebar {
+  background-color: #181825;
+  color: #cdd6f4;
+  border-right: 1px solid #313244;
+}
+
+window.thunar placessidebar row {
+  border-radius: 6px;
+  margin: 1px 4px;
+}
+
+window.thunar placessidebar row:hover {
+  background-color: rgba(49, 50, 68, 0.55);
+  color: #cdd6f4;
+}
+
+window.thunar placessidebar row:selected,
+window.thunar placessidebar row:selected:focus {
+  background-color: #313244;
+  color: #cba6f7;
+}
+
+window.thunar placessidebar row button.sidebar-button {
+  background-color: transparent;
+  border: none;
+  color: #a6adc8;
+  box-shadow: none;
+}
+
+window.thunar placessidebar row button.sidebar-button:hover {
+  background-color: #45475a;
+  color: #cdd6f4;
+}
+
+/* Folder Tabs (minimal) */
+window.thunar notebook > header {
+  background-color: #181825;
+  border-bottom: 1px solid #313244;
+  box-shadow: none;
+}
+
+window.thunar notebook > header tabs > tab {
+  background-color: transparent;
+  background-image: none;
+  color: #a6adc8;
+  border: none;
+  padding: 4px 10px;
+}
+
+window.thunar notebook > header tabs > tab:hover {
+  color: #cdd6f4;
+}
+
+window.thunar notebook > header tabs > tab:checked {
+  background-color: #1e1e2e;
+  color: #cba6f7;
+  border-bottom: 2px solid #cba6f7;
+}
+
+window.thunar notebook > header tabs > tab button {
+  background-color: transparent;
+  border: none;
+  color: #a6adc8;
+  box-shadow: none;
+}
+
+window.thunar notebook > header tabs > tab button:hover {
+  color: #f38ba8;
+}
+
+/* Main View, List Column Headers & Statusbar */
+window.thunar .standard-view,
+window.thunar .standard-view .view,
+window.thunar treeview.view,
+window.thunar iconview.view {
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+}
+
+window.thunar treeview.view header button {
+  background-color: #181825;
+  background-image: none;
+  color: #a6adc8;
+  border: none;
+  border-right: 1px solid #313244;
+  border-bottom: 1px solid #313244;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 4px 8px;
+}
+
+window.thunar treeview.view header button:hover {
+  background-color: #313244;
+  color: #cdd6f4;
+}
+
+window.thunar statusbar {
+  border-top: 1px solid #313244;
+  color: #a6adc8;
+  padding: 2px 8px;
+}
+
+/* Minimal Scrollbars in Thunar & File Chooser */
+window.thunar scrollbar,
+filechooser scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+window.thunar scrollbar slider,
+filechooser scrollbar slider {
+  background-color: #45475a;
+  border-radius: 999px;
+  min-width: 6px;
+  min-height: 6px;
+}
+
+window.thunar scrollbar slider:hover,
+filechooser scrollbar slider:hover {
+  background-color: #585b70;
+}
+
+window.thunar scrollbar slider:active,
+filechooser scrollbar slider:active {
+  background-color: #cba6f7;
+}
+
+/* High-contrast Catppuccin Mocha selections (never washes out/hides text) */
+window.thunar .standard-view .view:selected,
+window.thunar .standard-view .view:selected:focus,
+window.thunar treeview.view:selected,
+window.thunar treeview.view:selected:focus,
+window.thunar iconview.view:selected,
+window.thunar iconview.view:selected:focus,
+.view:selected,
+.view:selected:focus,
+treeview.view:selected,
+treeview.view:selected:focus,
+iconview.view:selected,
+iconview.view:selected:focus,
+selection,
+entry selection,
+entry selection:focus,
+textview text selection,
+label selection {
+  background-color: #3c3857;
+  color: #cdd6f4;
+}
+
+window.thunar .standard-view .view:selected:backdrop,
+window.thunar treeview.view:selected:backdrop,
+window.thunar iconview.view:selected:backdrop,
+.view:selected:backdrop,
+treeview.view:selected:backdrop,
+iconview.view:selected:backdrop {
+  background-color: #313244;
+  color: #bac2de;
+}
+
+/* Mouse drag multi-select rubberband (fixes solid black box in Thunar/ExoIconView) */
+rubberband,
+.rubberband,
+.view rubberband,
+.view .rubberband,
+.content-view .rubberband,
+iconview rubberband,
+iconview .rubberband,
+iconview.view rubberband,
+iconview.view .rubberband,
+treeview.view rubberband,
+treeview.view .rubberband,
+window.thunar rubberband,
+window.thunar .rubberband,
+window.thunar .view rubberband,
+window.thunar .view .rubberband,
+window.thunar .standard-view rubberband,
+window.thunar .standard-view .rubberband,
+window.thunar .standard-view .view rubberband,
+window.thunar .standard-view .view .rubberband {
+  background-color: rgba(203, 166, 247, 0.16);
+  background-image: none;
+  border: 1px solid #cba6f7;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+entry:focus {
+  border-color: #cba6f7;
+  box-shadow: inset 0 0 0 1px #cba6f7;
+}

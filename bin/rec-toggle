@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Super+Shift+R: record a region. Super+Ctrl+R: record the screen. Same key stops.
 if pgrep -u "$(id -un)" -x wf-recorder >/dev/null; then
-  pkill -INT -u "$(id -un)" -x wf-recorder
-  notify-send "Recording saved" "~/Videos"
+  pkill -INT -u "$(id -un)" -x wf-recorder 2>/dev/null || true
+  command -v notify-send >/dev/null 2>&1 && notify-send "Recording saved" "~/Videos" || true
   exit 0
 fi
 command -v wf-recorder >/dev/null || { notify-send -u critical "Recording failed" "wf-recorder is not installed"; exit 1; }

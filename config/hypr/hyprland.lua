@@ -11,10 +11,16 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1.25 })
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "Adwaita")
+hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
+hl.env("XDG_SESSION_TYPE", "wayland")
+hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE && systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && systemctl --user start hyprpolkitagent")
     hl.exec_cmd("waybar")
     hl.exec_cmd("sh -c 'mkdir -p \"${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}\"; printf \"0\\n\" > \"${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}/waybar-tray-open\"; exec \"$HOME/.local/bin/sysmenu\" start'")
     hl.exec_cmd("hypridle")
@@ -42,7 +48,7 @@ hl.config({
         rounding = 10,
         inactive_opacity = 0.95,
         shadow = { enabled = false },
-        blur = { enabled = true, size = 7, passes = 3 },
+        blur = { enabled = true, size = 5, passes = 2 },
     },
     animations = { enabled = true },
     dwindle = { preserve_split = true },
@@ -52,6 +58,7 @@ hl.config({
         follow_mouse = 1,
         touchpad = { natural_scroll = true },
     },
+    xwayland = { force_zero_scaling = true },
 })
 
 hl.curve("smooth", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
@@ -59,6 +66,7 @@ hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "smooth", s
 hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "smooth" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "smooth", style = "slide" })
 
+hl.layer_rule({ match = { namespace = "sysmenu-backdrop" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "sysmenu-power" }, no_anim = true, blur = true, ignore_alpha = 0.45 })
 hl.layer_rule({ match = { namespace = "sysmenu-launcher" }, no_anim = true, blur = true, ignore_alpha = 0.45 })
 hl.layer_rule({ match = { namespace = "sysmenu-keybinds" }, no_anim = true, blur = true, ignore_alpha = 0.45 })
@@ -69,7 +77,123 @@ hl.layer_rule({ match = { namespace = "sysmenu-tray-backdrop" }, no_anim = true 
 hl.layer_rule({ match = { namespace = "selection" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "waybar" }, no_anim = true })
 
--- OpenSnitch (Qt5 UI, class "opensnitch_ui" or "opensnitch-ui"): never tile its windows.
+-- Interactive popup handling:
+-- 1) Anchored in-app menus/popovers/bubbles (e.g. Brave's 3-bar menu, extension bubbles):
+--    float in place (center = false, natural size) so dwindle never tiles them oversized,
+--    and never pull them into the middle of the screen.
+-- 2) Separate interactive dialog windows (modals, dialog xdg_tags, portals, polkit/pinentry,
+--    and explicit dialog titles): float, clamp <= 1080x740, and center.
+hl.window_rule({
+    name = "xdg-tag-inapp-popups-float",
+    match = { xdg_tag = "^(.*([Pp]opup|[Mm]enu|[Pp]opover|[Bb]ubble|[Tt]ooltip).*)$" },
+    float = true,
+    center = false,
+})
+hl.window_rule({
+    name = "chromium-extension-popups-float",
+    match = {
+        class = "^(.*[Bb]rave.*|.*[Cc]hromium.*|.*[Gg]oogle-[Cc]hrome.*|.*[Vv]ivaldi.*|.*[Mm]icrosoft-[Ee]dge.*|.*[Oo]pera.*)$",
+        title = "^(Extension: .*)$",
+    },
+    float = true,
+    center = false,
+})
+hl.window_rule({
+    name = "browser-untitled-popups-float",
+    match = {
+        class = "^([Bb]rave(-browser.*)?|com\\.brave\\.Browser|[Cc]hromium(-browser)?|[Gg]oogle-[Cc]hrome.*|[Vv]ivaldi.*|[Mm]icrosoft-edge.*|[Oo]pera)$",
+        title = "^(|[Uu]ntitled|[Bb]rave|[Bb]rave [Bb]rowser|[Cc]hromium|[Gg]oogle [Cc]hrome|[Vv]ivaldi|[Mm]icrosoft [Ee]dge|[Oo]pera|[Aa]pp ?[Mm]enu|[Mm]enu|[Cc]ustomize and control .*)$",
+    },
+    float = true,
+    center = false,
+})
+hl.window_rule({
+    name = "modal-popups-center",
+    match = { modal = true },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "xdg-tag-dialogs-center",
+    match = { xdg_tag = "^(.*([Dd]ialog|[Mm]odal|[Aa]lert|[Cc]hooser|[Pp]icker|[Pp]rompt).*)$" },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "portal-popups-center",
+    match = { class = "^([Xx]dg-desktop-portal.*|hyprland-share-picker|org\\.freedesktop\\.impl\\.portal\\..*)$" },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "polkit-popups-center",
+    match = {
+        class = "^(hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-.*|lxqt-policykit-agent|gcr-prompter|pinentry.*|org\\.gnupg\\.pinentry.*|.*ssh-askpass.*|zenity|yad|kdialog|[Xx]dialog|gxmessage|xmessage)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "thunar-popups-center",
+    match = {
+        class = "^([Tt]hunar)$",
+        title = "^(File Operation Progress|Confirm to replace files|Rename .*|Create New Folder|Create Document|Properties|Preferences|Configure .*|Open With.*|Attention|Error|Question)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "firefox-popups-center",
+    match = {
+        class = "^(firefox.*|[Ll]ibrewolf.*|[Ww]aterfox.*|[Tt]hunderbird.*)$",
+        title = "^(Library|About .*|Page Info|Clear Recent History|File Upload|Open File|Open Files|Save As|Save Image|Save Link As|Print|Enter name of file to save to.*|Sign in.*|Picture-in-Picture|Add-ons Manager)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "chromium-popups-center",
+    match = {
+        class = "^(.*[Bb]rave.*|.*[Cc]hromium.*|.*[Gg]oogle-[Cc]hrome.*|.*[Vv]ivaldi.*|.*[Mm]icrosoft-[Ee]dge.*|.*[Oo]pera.*)$",
+        title = "^(Save File|Save As|Save Image|Save Page|Open File|Open Files|Open Folder|Select Folder|Select File|All Files|Print|Clear browsing data|Task Manager|About .*)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "file-roller-popups-center",
+    match = {
+        class = "^(org\\.gnome\\.FileRoller|file-roller)$",
+        title = "^(Extract|Compress|Password.*|Copying.*|Moving.*|Deleting.*|Adding.*)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({
+    name = "dialog-titles-center",
+    match = {
+        title = "^((Open|Save|Select|Choose|Browse|Pick|Attach|Import|Export|Upload|Download|Extract|Compress) ((a |an )?(File|Files|Folder|Directory|Image|Location|Workspace|Archive|Project|Document))?( As)?(\\.\\.\\.|…)?|All Files|File Upload|Enter name of file to save.*|Print( Preview| Setup|\\.\\.\\.|…)?|Page Setup|Page Info|Authentication Required|Authorization Required|Password Required|Passphrase Required|PIN Required|Enter (Password|Passphrase|PIN)|Unlock .*(Keyring|Vault|Database|Wallet)|Confirm(ation)?( to [Rr]eplace| [Dd]elete| [Rr]emove| [Oo]verwrite| [Cc]lose| [Ee]xit| [Qq]uit| [Cc]hanges)?|Properties|Keyboard Shortcuts|Create New Folder|Create Document|Rename .*|File Operation Progress|Clear Recent History|Clear browsing data)$",
+    },
+    float = true,
+    center = true,
+    max_size = { 1080, 740 },
+})
+hl.window_rule({ name = "gufw-float", match = { class = "^(gufw(\\.py)?|Gufw)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "nm-editor-float", match = { class = "^(nm-connection-editor)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "pavucontrol-float", match = { class = "^(org\\.pulseaudio\\.pavucontrol|pavucontrol)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "blueman-float", match = { class = "^(blueman-manager|\\.blueman-manager-wrapped)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "qtct-float", match = { class = "^(qt5ct|qt6ct)$" }, float = true, center = true, max_size = { 1080, 740 } })
+
+-- OpenSnitch (Qt5 UI, class "opensnitch_ui" or "opensnitch-ui"): placed AFTER generic modal rules
+-- so explicit center = false + top-right move overrides center = true cleanly.
 hl.window_rule({ name = "opensnitch-float", match = { class = "^(opensnitch[_-]ui)$" }, float = true })
 -- The connection prompt (title "OpenSnitch"): keep its own compact size, park it
 -- top-right under waybar and show it on every workspace. The stats window
@@ -80,11 +204,243 @@ hl.window_rule({
     match = { class = "^(opensnitch[_-]ui)$", title = "^OpenSnitch( v[0-9.]+)?$" },
     float = true,
     pin = true,
+    center = false,
     move = { "monitor_w - window_w - 14", 52 },
 })
--- gufw (GTK3 firewall GUI): float centered instead of stretching across the tile layout.
-hl.window_rule({ name = "gufw-float", match = { class = "^(gufw(\\.py)?|Gufw)$" }, float = true, center = true })
-hl.window_rule({ name = "nm-editor-float", match = { class = "^(nm-connection-editor)$" }, float = true, center = true })
+
+-- Dynamic popup hooks:
+-- * Separate dialog windows whose title updates *after* mapping (e.g. Save File / Open File /
+--   auth prompts) are floated, clamped <= 1080x740, and centered.
+-- * Anchored in-app browser menus/bubbles (e.g. Brave's 3-bar menu) are kept floating in place
+--   (never tiled oversized and never centered); real new browser windows (Ctrl+N) automatically
+--   un-float back into tiling as soon as their document tab title appears.
+local handled_popups = {}
+local auto_floated_menus = {}
+
+local function normalize_address(addr)
+    if addr == nil then return nil end
+    local s = tostring(addr)
+    if s == "" then return nil end
+    if not s:match("^0x") then
+        s = "0x" .. s
+    end
+    return s
+end
+
+local function is_fullscreen_window(w)
+    return (w.fullscreen == true) or (type(w.fullscreen) == "number" and w.fullscreen ~= 0)
+end
+
+local function is_skipped_popup_class(cls)
+    local c = cls:lower()
+    if c == "" then return false end
+    if c:match("^opensnitch[_%-]ui$") or c == "waybar" or c:match("^sysmenu") or c == "mako" then
+        return true
+    end
+    return false
+end
+
+local function is_terminal_class(cls)
+    local c = cls:lower()
+    return c == "kitty" or c == "alacritty" or c == "foot" or c:match("wezterm") ~= nil
+        or c:match("terminal") ~= nil or c == "konsole" or c == "terminator"
+        or c == "urxvt" or c == "st"
+end
+
+local function is_portal_or_dialog_class(cls)
+    local c = cls:lower()
+    return c:match("xdg%-desktop%-portal") ~= nil
+        or c:match("^org%.freedesktop%.impl%.portal%.") ~= nil
+        or c == "hyprland-share-picker"
+        or c:match("polkit") ~= nil
+        or c:match("pinentry") ~= nil
+        or c == "gcr-prompter"
+        or c == "zenity" or c == "yad" or c == "kdialog"
+end
+
+local function is_browser_class(cls)
+    local c = cls:lower()
+    return c:match("firefox") ~= nil or c:match("librewolf") ~= nil or c:match("waterfox") ~= nil
+        or c:match("brave") ~= nil or c:match("chromium") ~= nil or c:match("google%-chrome") ~= nil
+        or c:match("vivaldi") ~= nil or c:match("microsoft%-edge") ~= nil or c:match("opera") ~= nil
+end
+
+local function has_existing_pid_window(w)
+    if not w or not w.pid or w.pid <= 0 or type(hl.get_windows) ~= "function" then
+        return false
+    end
+    local self_addr = normalize_address(w.address)
+    local ok, wins = pcall(hl.get_windows)
+    if not ok or type(wins) ~= "table" then
+        return false
+    end
+    for _, win in ipairs(wins) do
+        local win_addr = normalize_address(win and win.address)
+        if win and win.pid == w.pid and win_addr and win_addr ~= self_addr then
+            return true
+        end
+    end
+    return false
+end
+
+local function is_document_tab_title(title)
+    if title == "" then return false end
+    return title == "Mozilla Firefox Private Browsing"
+        or title:match(" [—%-] Mozilla Firefox Private Browsing$") ~= nil
+        or title:match(" [—%-] Mozilla Firefox$") ~= nil
+        or title:match(" [—%-] LibreWolf$") ~= nil
+        or title:match(" %- Brave$") ~= nil
+        or title:match(" %- Chromium$") ~= nil
+        or title:match(" %- Google Chrome$") ~= nil
+        or title:match(" %- Vivaldi$") ~= nil
+        or title:match(" %- Microsoft Edge$") ~= nil
+        or title:match(" %- Opera$") ~= nil
+        or title:match(" %- Visual Studio Code$") ~= nil
+        or title:match(" %- VSCodium$") ~= nil
+        or title:match(" %- Obsidian$") ~= nil
+        or title:match(" [—%-] Thunar$") ~= nil
+        or title:match(" [—%-] Dolphin$") ~= nil
+        or title:match(" [—%-] LibreOffice.*$") ~= nil
+        or title:match(" [—%-] Mozilla Thunderbird$") ~= nil
+        or title:match(" [—%-] GIMP$") ~= nil
+        or title:match(" [—%-] Inkscape$") ~= nil
+end
+
+local function is_generic_initial_title(title)
+    if title == "" then return true end
+    local t = title:lower()
+    return t == "untitled" or t == "about:blank" or t == "loading..."
+        or t == "new tab" or t == "firefox" or t == "mozilla firefox" or t == "firefox esr"
+        or t == "brave" or t == "brave browser" or t == "chromium"
+        or t == "google chrome" or t == "vivaldi" or t == "microsoft edge" or t == "opera"
+        or t == "menu" or t == "app menu" or t:match("^customize and control ") ~= nil
+        or t == "electron" or t == "java" or t == "gtkfilechooserdialog" or t == "thunar"
+end
+
+local function is_dynamic_popup_title(title)
+    if title == "" or is_document_tab_title(title) then return false end
+    if title:match("^Enter name of file to save") then return true end
+    if title:match("^(Save File|Save As|Save Image|Save Link As|Save Page|Open File|Open Files|Open Folder|Select Folder|Select File|Select Files|Choose File|Choose Folder|Choose Application|All Files|File Upload|Page Setup|Page Info|Library|Properties|Keyboard Shortcuts|Task Manager)$") then
+        return true
+    end
+    if title:match("^(Open|Save|Select|Choose|Browse|Pick|Attach|Import|Export|Upload|Download|Extract|Compress|Create|Rename)%s+([aA]n?%s+)?(File|Files|Folder|Folders|Directory|Directories|Image|Location|Workspace|Archive|Project|Document|Audio|Video|New Folder)") then
+        return true
+    end
+    if title:match("^Print(%s+Preview|%s+Setup|%.%.%.|…)?$") then return true end
+    if title:match("^(Authentication|Authorization|Password|Passphrase|PIN)%s+Required$") then return true end
+    if title:match("^(Enter|Unlock|Change|Confirm)%s+.*(Password|Passphrase|Keyring|Vault|Database|Wallet|PIN|Credentials)") then return true end
+    if title:match("^(Confirm|Confirmation|Overwrite|Replace|Warning|Error|Alert|Attention|Question)(%s|:|$)") then return true end
+    if title:match("^(Clear Recent History|Clear browsing data|Create New Folder|Create Document|File Operation Progress|Check for Updates|Software Update)$") then
+        return true
+    end
+    if title:match("^About (Brave|Chromium|Google Chrome|Mozilla Firefox|Firefox|Vivaldi|Microsoft Edge|Opera|Thunar|LibreOffice|GIMP|Inkscape|VLC)$") then
+        return true
+    end
+    return false
+end
+
+local POPUP_MAX_W = 1080
+local POPUP_MAX_H = 740
+local POPUP_CLAMP_W = 1000
+local POPUP_CLAMP_H = 680
+
+local function float_and_center_popup(w)
+    local addr = normalize_address(w and w.address)
+    if w == nil or not addr or handled_popups[addr] then return end
+    if is_fullscreen_window(w) then return end
+    local cls = tostring(w.class or w.initial_class or "")
+    if is_skipped_popup_class(cls) then return end
+    if is_terminal_class(cls) and not w.modal then return end
+
+    handled_popups[addr] = true
+    local target = "address:" .. addr
+    local was_floating = (w.floating == true)
+    if not was_floating then
+        hl.dispatch(hl.dsp.window.float({ action = "set", window = target }))
+    end
+    local sx = w.size and (w.size.x or w.size.width or w.size[1]) or 0
+    local sy = w.size and (w.size.y or w.size.height or w.size[2]) or 0
+    if sx > POPUP_MAX_W or sy > POPUP_MAX_H then
+        local nx = (sx > POPUP_MAX_W) and POPUP_CLAMP_W or sx
+        local ny = (sy > POPUP_MAX_H) and POPUP_CLAMP_H or sy
+        if nx > 0 and ny > 0 then
+            hl.dispatch(hl.dsp.window.resize({ x = nx, y = ny, relative = false, window = target }))
+        end
+    elseif (not was_floating) and (sx <= 0 or sy <= 0) then
+        hl.dispatch(hl.dsp.window.resize({ x = POPUP_CLAMP_W, y = POPUP_CLAMP_H, relative = false, window = target }))
+    end
+    hl.dispatch(hl.dsp.window.center({ window = target }))
+end
+
+local function evaluate_popup_window(w, from_title_event)
+    local addr = normalize_address(w and w.address)
+    if w == nil or not addr or handled_popups[addr] then return end
+    if is_fullscreen_window(w) then return end
+    local cls = tostring(w.class or w.initial_class or "")
+    if is_skipped_popup_class(cls) then return end
+
+    local title = tostring(w.title or w.initial_title or "")
+    local init_t = tostring(w.initial_title or "")
+    local target = "address:" .. addr
+
+    -- Never keep browser tabs or DevTools floating: if a static untitled-popup rule or dynamic
+    -- menu guard floated a newly opened Ctrl+N window before its title settled, restore tiling.
+    if is_document_tab_title(title) or title:match("^DevTools") or title:match("^Developer Tools") then
+        if auto_floated_menus[addr] or ((not from_title_event) and (w.floating == true) and is_browser_class(cls) and is_generic_initial_title(init_t)) then
+            auto_floated_menus[addr] = nil
+            if w.floating == true then
+                hl.dispatch(hl.dsp.window.float({ action = "unset", window = target }))
+            end
+        end
+        return
+    end
+
+    if from_title_event and auto_floated_menus[addr] then
+        if w.modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
+            auto_floated_menus[addr] = nil
+            float_and_center_popup(w)
+        end
+        return
+    end
+
+    if from_title_event and not is_generic_initial_title(init_t) and init_t ~= title then
+        if not is_dynamic_popup_title(title) then return end
+    end
+
+    -- Genuine separate dialog windows: float, clamp <= 1080x740, and center.
+    if w.modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
+        auto_floated_menus[addr] = nil
+        float_and_center_popup(w)
+        return
+    end
+
+    -- Anchored in-app menus/bubbles (e.g. Brave's 3-bar menu): float in place without centering
+    -- or resizing so Hyprland's dwindle layout never tiles them oversized on the side.
+    if not from_title_event and is_browser_class(cls) and (is_generic_initial_title(title) or title:match("^Extension: ") ~= nil) then
+        if w.floating == true then
+            auto_floated_menus[addr] = true
+        elseif has_existing_pid_window(w) then
+            auto_floated_menus[addr] = true
+            hl.dispatch(hl.dsp.window.float({ action = "set", window = target }))
+        end
+    end
+end
+
+hl.on("window.open", function(w)
+    evaluate_popup_window(w, false)
+end)
+
+hl.on("window.title", function(w)
+    evaluate_popup_window(w, true)
+end)
+
+hl.on("window.destroy", function(w)
+    local addr = normalize_address(w and w.address)
+    if addr then
+        handled_popups[addr] = nil
+        auto_floated_menus[addr] = nil
+    end
+end)
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 

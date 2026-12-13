@@ -31,17 +31,42 @@ install_bin "bin/apply-bootsplash"
 install_bin "bin/apply-firewall"
 
 if [ -t 0 ] && [ -x "$HOME/.local/bin/apply-greeter" ] && [ -f "$C/greetd/greeter.css" ]; then
+    expected_greeter_style="${MENU_STYLE:-}"
+    if [ -z "$expected_greeter_style" ] && [ -r "$C/sysmenu/style" ]; then
+        expected_greeter_style="$(tr -d '[:space:]' < "$C/sysmenu/style" 2>/dev/null || true)"
+    fi
+    case "${expected_greeter_style,,}" in
+        original|bordered) expected_greeter_style="original" ;;
+        solid|opaque|flat) expected_greeter_style="solid" ;;
+        tinted|half|half-clear|semi|smoke|smoked|translucent|borderless) expected_greeter_style="tinted" ;;
+        *) expected_greeter_style="glass" ;;
+    esac
+    current_greeter_style=""
+    [ -r /etc/greetd/style ] && current_greeter_style="$(tr -d '[:space:]' < /etc/greetd/style 2>/dev/null || true)"
+
+    gtkgreet_norm() {
+        sed -E \
+            -e 's|, url\("file:///etc/greetd/wall\.[^"]*"\)||g' \
+            -e 's|background-size: 100% 100%, cover;|background-size: 100% 100%;|g' \
+            -e 's|background-position: center, center;|background-position: center;|g' \
+            -e 's|background-repeat: no-repeat, no-repeat;|background-repeat: no-repeat;|g' \
+            -e '/^box#body \{/,/^\}/ s|background-color: rgba\(24, 24, 37, [0-9.]+\);|background-color: rgba(24, 24, 37, 0.56);|' \
+            -e '/^box#body \{/,/^\}/ s~border: (2px solid #cba6f7|none);~border: none;~' \
+            "$1"
+    }
+
     if ! command -v cage >/dev/null 2>&1 \
         || [ ! -x /etc/greetd/t480-greeter ] || [ ! -f /etc/greetd/greeter.css ] \
         || [ ! -f /etc/greetd/gtkgreet.css ] || [ ! -x /etc/greetd/launch-greeter ] \
         || [ ! -x /etc/greetd/launch-cage ] \
+        || [ "$current_greeter_style" != "$expected_greeter_style" ] \
         || ! cmp -s "$C/greetd/t480-greeter" /etc/greetd/t480-greeter \
         || ! cmp -s "$C/greetd/greeter.css" /etc/greetd/greeter.css \
         || ! cmp -s "$C/greetd/environments" /etc/greetd/environments \
         || ! cmp -s "$C/greetd/launch-greeter" /etc/greetd/launch-greeter \
         || ! cmp -s "$C/greetd/launch-cage" /etc/greetd/launch-cage \
         || ! cmp -s "$C/greetd/config.toml" /etc/greetd/config.toml \
-        || ! cmp -s "$C/greetd/gtkgreet.css" /etc/greetd/gtkgreet.css; then
+        || ! cmp -s <(gtkgreet_norm "$C/greetd/gtkgreet.css") <(gtkgreet_norm /etc/greetd/gtkgreet.css); then
         printf "Install/update Catppuccin Mocha boot login screen (cage + t480-greeter) into /etc/greetd? [Y/n] "
         read -r ans || true
         case "${ans:-Y}" in

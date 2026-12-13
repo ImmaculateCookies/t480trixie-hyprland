@@ -1,7 +1,163 @@
 #!/usr/bin/env bash
-# Dark GTK apps, Papirus icons, Adwaita cursor. Runs at every login.
-gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
-gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'
-gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
-gsettings set org.gnome.desktop.interface cursor-theme 'Adwaita'
-gsettings set org.gnome.desktop.interface cursor-size 24
+# Dark GTK apps, Papirus icons, Adwaita cursor, and native Wayland Ozone flags for Chromium browsers.
+# Runs at every login.
+set -euo pipefail
+
+if command -v gsettings >/dev/null 2>&1 && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+    gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+    gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' || true
+    gsettings set org.gnome.desktop.interface cursor-theme 'Adwaita' || true
+    gsettings set org.gnome.desktop.interface cursor-size 24 || true
+fi
+
+# Run Chromium-family browsers natively on Wayland with WaylandPerSurfaceScale disabled so
+# anchored popups/3-bar menus match toolbar scaling cleanly at 1.25x Hyprland scale
+# instead of double-scaling under XWayland force_zero_scaling or WaylandPopup bugs.
+C="${XDG_CONFIG_HOME:-$HOME/.config}"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+BIN_DIR="$HOME/.local/bin"
+mkdir -p "$C" "$APP_DIR" "$BIN_DIR"
+
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    OZONE_PLAT_FLAG="--ozone-platform=wayland"
+else
+    OZONE_PLAT_FLAG="--ozone-platform-hint=auto"
+fi
+CHROMIUM_WAYLAND_FLAGS="$OZONE_PLAT_FLAG --disable-features=WaylandPerSurfaceScale"
+
+write_flags_file() {
+    local flags_file="$1" tmp
+    mkdir -p "$(dirname "$flags_file")"
+    [ -L "$flags_file" ] && [ ! -e "$flags_file" ] && rm -f "$flags_file"
+    tmp="$flags_file.tmp"
+    if [ ! -f "$flags_file" ] || grep -q '^# t480-wayland-ozone$' "$flags_file" 2>/dev/null \
+        || [ "$(tr -d '[:space:]' < "$flags_file" 2>/dev/null)" = "--ozone-platform-hint=auto" ]; then
+        printf '# t480-wayland-ozone\n%s\n--disable-features=WaylandPerSurfaceScale\n' "$OZONE_PLAT_FLAG" > "$tmp"
+    else
+        cp "$flags_file" "$tmp"
+        grep -q -- '--ozone-platform' "$tmp" 2>/dev/null || printf '\n%s\n' "$OZONE_PLAT_FLAG" >> "$tmp"
+        grep -q -- 'WaylandPerSurfaceScale' "$tmp" 2>/dev/null || printf '%s\n' '--disable-features=WaylandPerSurfaceScale' >> "$tmp"
+    fi
+    mv "$tmp" "$flags_file"
+}
+
+for flags_name in brave-flags.conf chromium-flags.conf chrome-flags.conf; do
+    write_flags_file "$C/$flags_name"
+done
+if [ -d "$C/BraveSoftware/Brave-Browser" ] || command -v brave-browser >/dev/null 2>&1 || command -v brave-browser-stable >/dev/null 2>&1; then
+    write_flags_file "$C/BraveSoftware/Brave-Browser/brave-flags.conf"
+fi
+if [ -d "$HOME/.var/app/com.brave.Browser/config" ]; then
+    write_flags_file "$HOME/.var/app/com.brave.Browser/config/brave-flags.conf"
+fi
+
+for desk in \
+    brave-browser.desktop \
+    brave-browser-stable.desktop \
+    brave-browser-beta.desktop \
+    brave-browser-nightly.desktop \
+    chromium.desktop \
+    google-chrome.desktop \
+    vivaldi-stable.desktop \
+    microsoft-edge.desktop \
+    opera.desktop; do
+    src=""
+    for dir in /usr/share/applications /usr/local/share/applications; do
+        if [ -f "$dir/$desk" ]; then
+            src="$dir/$desk"
+            break
+        fi
+    done
+    [ -n "$src" ] || continue
+    dst="$APP_DIR/$desk"
+    if [ -f "$dst" ] && ! grep -q '^# t480-wayland-ozone$' "$dst" 2>/dev/null; then
+        continue
+    fi
+    {
+        printf '# t480-wayland-ozone\n'
+        awk -v ozone_flag="$OZONE_PLAT_FLAG" '
+            { sub(/\r$/, "") }
+            /^Exec=/ && $0 !~ /flatpak[[:space:]]+run/ {
+                add = ""
+                if ($0 !~ /--ozone-platform/) add = ozone_flag
+                if ($0 !~ /WaylandPerSurfaceScale/) add = (add != "" ? add " " : "") "--disable-features=WaylandPerSurfaceScale"
+                if (add != "") {
+                    line = substr($0, 6)
+                    prefix = ""
+                    if (match(line, /^env[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*/)) {
+                        prefix = substr(line, 1, RLENGTH)
+                        line = substr(line, RLENGTH + 1)
+                    }
+                    if (substr(line, 1, 1) == "\"") {
+                        if (match(line, /^"[^"]+"/)) {
+                            print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RLENGTH + 1)
+                            next
+                        }
+                    } else if (match(line, /^[^[:space:]]+/)) {
+                        print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RLENGTH + 1)
+                        next
+                    }
+                }
+            }
+            { print }
+        ' "$src"
+    } > "$dst.tmp"
+    mv "$dst.tmp" "$dst"
+    chmod 0644 "$dst"
+done
+
+for cmd in brave-browser brave-browser-stable brave chromium chromium-browser google-chrome vivaldi-stable microsoft-edge opera; do
+    sys_bin=""
+    for dir in /usr/bin /opt/brave.com/brave; do
+        if [ -x "$dir/$cmd" ]; then
+            sys_bin="$dir/$cmd"
+            break
+        fi
+    done
+    [ -n "$sys_bin" ] || continue
+    user_bin="$BIN_DIR/$cmd"
+    if [ ! -e "$user_bin" ] || grep -q '^# t480-wayland-ozone$' "$user_bin" 2>/dev/null; then
+        cat > "$user_bin.tmp" <<EOF
+#!/usr/bin/env bash
+# t480-wayland-ozone
+extra=()
+case " \$* " in
+    *" --ozone-platform"*) ;;
+    *)
+        if [ -n "\${WAYLAND_DISPLAY:-}" ]; then
+            extra+=("--ozone-platform=wayland")
+        else
+            extra+=("--ozone-platform-hint=auto")
+        fi
+        ;;
+esac
+case " \$* " in
+    *" --disable-features"*) ;;
+    *) extra+=("--disable-features=WaylandPerSurfaceScale") ;;
+esac
+exec "$sys_bin" \${extra[@]+"\${extra[@]}"} "\$@"
+EOF
+        mv "$user_bin.tmp" "$user_bin"
+        chmod 0755 "$user_bin"
+    fi
+done
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+fi
+
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    _rt="${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}"
+    _fifo="$_rt/sysmenu.fifo"
+    _lock="$_rt/sysmenu-daemon.lock"
+    _sess="$_rt/sysmenu.session"
+    if [ -p "$_fifo" ] && [ -e "$_lock" ] && ! ( exec 8<"$_lock" && flock -n 8 ) 2>/dev/null && [ -r "$_sess" ]; then
+        { IFS= read -r _swl || true; IFS= read -r _ssig || true; } < "$_sess"
+        if [ -z "${WAYLAND_DISPLAY:-}" ] || [ "$_swl" = "$WAYLAND_DISPLAY" ]; then
+            if [ "$_ssig" = "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+                timeout 0.5 sh -c 'printf "reload-apps\n" > "$1"' _ "$_fifo" >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
+fi

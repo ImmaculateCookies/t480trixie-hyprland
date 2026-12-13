@@ -14,12 +14,12 @@ A clean, modular Catppuccin Mocha desktop setup and installer (`install.sh`) for
 | App Launcher (`Super + D`) | Keybind Cheatsheet (`Super + /`) |
 | :---: | :---: |
 | ![GTK4 sysmenu app launcher over Thunar](screenshots/2026-12-09_09-11-33.png) | ![GTK4 searchable Keybind Cheatsheet overlay](screenshots/2026-12-09_09-10-23.png) |
-| *Preloaded GTK4 `Apps` overlay with cached `.desktop` search & `tty` badges* | *Instant searchable cheatsheet listing all 50 bindings across 9 categories* |
+| *Preloaded GTK4 launcher (early capture — now uses minimal `>` prompt & single-line rows)* | *Instant searchable cheatsheet listing all 50 bindings across 9 categories (now minimal `>` prompt)* |
 
 | Screenshot Menu (`Super + S`) | Compact Switcher (`Alt + Tab`) |
 | :---: | :---: |
-| ![GTK4 Screenshot action card with keycaps](screenshots/2026-12-09_09-11-41.png) | ![Compact GTK4 Alt+Tab window switcher over kitty panes](screenshots/2026-12-07_15-25-56.png) |
-| *Single-keystroke screenshot captures (`f`, `c`, `r`, `s`, `w`, `3`, `5`)* | *MRU window switcher (`hyprland.lua` `alttab` submap + GTK4 layer-shell)* |
+| ![GTK4 Screenshot action card](screenshots/2026-12-09_09-11-41.png) | ![Compact GTK4 Alt+Tab window switcher over kitty panes](screenshots/2026-12-07_15-25-56.png) |
+| *Single-keystroke screenshot captures (`f`, `c`, `r`, `s`, `w`, `3`, `5`; now minimal single-line rows)* | *MRU window switcher (`hyprland.lua` `alttab` submap + GTK4 layer-shell)* |
 
 ---
 
@@ -44,14 +44,14 @@ All desktop menus stay preloaded inside one 0%-idle-CPU GTK4 + `gtk4-layer-shell
 +-----------------------------------------------------------------------------+
 |  sysmenu-daemon (GTK4 + gtk4-layer-shell)                                   |
 |                                                                             |
-|  SysMenuCoordinator                    7 Preloaded Overlays                 |
+|  SysMenuCoordinator                    6 Compact Menus + 2 Backdrops        |
 |   - Single active panel lock            1. LauncherPanel   (Super + D)      |
 |   - safe_call auto-recovery             2. ClipboardPanel  (Super + V)      |
 |   - DesktopCache (.desktop + icons)     3. KeybindsPanel   (Super + /)      |
 |   - Hyprland .socket2.sock watcher      4. ScreenshotPanel (Super + S)      |
 |     (auto-closes tray on focus change)  5. PowerPanel      (Super + X)      |
 |                                         6. AltTabPanel     (Alt + Tab)      |
-|                                         7. TrayBackdrop    (click-to-close) |
+|                                         + MenuBackdrop + TrayBackdrop       |
 +--------------------------+--------------------------------------------------+
                            |
          +-----------------+-----------------+
@@ -68,11 +68,13 @@ All desktop menus stay preloaded inside one 0%-idle-CPU GTK4 + `gtk4-layer-shell
 - **Minimal Debian 13 Base:** Installed from the Debian 13 `amd64` netinst ISO using clean official packages (`trixie-backports` for Hyprland `0.55.x`).
 - **Modern Lua Config:** Uses Hyprland 0.55's native `hyprland.lua` format (`hl.bind`, `hl.define_submap`, `hl.dsp.*`).
 - **ThinkPad T480 Tuned:** Dual-battery (`BAT0` & `BAT1`) thresholds (`75%`–`80%`) via `tlp` + `thermald`, dual-battery Waybar readout, low-battery alerts (`15%` / `5%`), Intel KMS + audio firmware, and `fwupd`.
-- **Unified GTK4 Menus (`sysmenu-daemon`):** Instant preloaded App Launcher (`Super + D`), Clipboard History (`Super + V`), Keybind Cheatsheet (`Super + /`), Screenshot card (`Super + S`), 5-tile Power Dock (`Super + X`), MRU `Alt + Tab`, and click-anywhere tray backdrop (`glass` borderless frosted blur default or `original` bordered mode).
+- **Unified GTK4 Menus (`sysmenu-daemon`):** Instant preloaded App Launcher (`Super + D`), Clipboard History (`Super + V`), Keybind Cheatsheet (`Super + /`), Screenshot card (`Super + S`), 5-tile Power Dock (`Super + X`), MRU `Alt + Tab`, and click-anywhere tray backdrop (`glass` clear blur default, `tinted` half-clear blur, `solid` full opaque borderless, or `original` bordered mode).
 - **Minimal Floating Waybar (`rounded`):** Top workspaces (`1` `2`), centered date/time, click-to-configure `WIFI` (`nm-connection-editor`), hardware/battery readouts, and an expandable `...` drawer holding `udiskie`, `blueman-applet`, and `opensnitch-ui` (no close `X` button—click anywhere on the screen to dismiss).
-- **Boot & Login:** Optional Catppuccin Mocha Plymouth splash (`apply-bootsplash` with `LOGO=takkun` default + LUKS passphrase support) and unified `greetd` + `cage` + `t480-greeter` card (`gtkgreet` fallback).
+- **Boot & Login:** Optional Catppuccin Mocha Plymouth splash (`apply-bootsplash` with `LOGO=takkun` default + LUKS passphrase support) and unified `greetd` + `cage` + `t480-greeter` card (`gtkgreet` fallback), matching `MENU_STYLE` (`glass`, `tinted`, `solid`, or `original`).
 - **Firewall Stack (`apply-firewall`):** `ufw` + Wayland-ready `gufw` (`gufw-wayland`) + `OpenSnitch` outbound prompts with Catppuccin Mocha Qt5 styling.
 - **Safety & Reset:** `.bak-<timestamp>` backups before overwriting configs, `Super + Ctrl + Shift + M` (`sysmenu restart --notify`), `sysmenu status`, and `apply-bootsplash --uninstall`.
+
+> **New feature scope:** Existing style combinations remain supported, while upcoming new features are built and verified first for the primary **Flush Waybar + outer border On + Solid menu/login** style (`WAYBAR_STYLE=flush`, `WAYBAR_BORDER=1`, `MENU_STYLE=solid`) to keep maintenance focused.
 
 ---
 
@@ -118,4 +120,4 @@ All desktop menus stay preloaded inside one 0%-idle-CPU GTK4 + `gtk4-layer-shell
    bash install.sh --list
    ```
 
-3. *(Optional)* Save a wallpaper to `~/Pictures/wall.png` (or `.jpg`) and run `sysmenu status` to verify `sysmenu-daemon`, `mako`, and the Waybar tray popup.
+3. *(Optional)* Save a wallpaper to `~/Pictures/wall.png` (or `.jpg`), switch system menu styles live with `sysmenu style [glass|tinted|solid|original]`, and run `sysmenu status` to verify `sysmenu-daemon`, `mako`, and the Waybar tray popup.
