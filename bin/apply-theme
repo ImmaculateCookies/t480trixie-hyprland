@@ -27,14 +27,50 @@ fi
 CHROMIUM_WAYLAND_FLAGS="$OZONE_PLAT_FLAG --disable-features=WaylandPerSurfaceScale"
 
 write_flags_file() {
-    local flags_file="$1"
+    local flags_file="$1" tmp
     mkdir -p "$(dirname "$flags_file")"
+    [ -L "$flags_file" ] && [ ! -e "$flags_file" ] && rm -f "$flags_file"
+    tmp="$flags_file.tmp"
     if [ ! -f "$flags_file" ] || grep -q '^# t480-wayland-ozone$' "$flags_file" 2>/dev/null \
         || [ "$(tr -d '[:space:]' < "$flags_file" 2>/dev/null)" = "--ozone-platform-hint=auto" ]; then
-        printf '# t480-wayland-ozone\n%s\n--disable-features=WaylandPerSurfaceScale\n' "$OZONE_PLAT_FLAG" > "$flags_file"
+        printf '# t480-wayland-ozone\n%s\n--disable-features=WaylandPerSurfaceScale\n' "$OZONE_PLAT_FLAG" > "$tmp"
     else
-        grep -q -- '--ozone-platform' "$flags_file" 2>/dev/null || printf '\n%s\n' "$OZONE_PLAT_FLAG" >> "$flags_file"
-        grep -q -- 'WaylandPerSurfaceScale' "$flags_file" 2>/dev/null || printf '%s\n' '--disable-features=WaylandPerSurfaceScale' >> "$flags_file"
+        awk -v ozone_flag="$OZONE_PLAT_FLAG" -v is_wl="${WAYLAND_DISPLAY:+1}" '
+            BEGIN { has_ozone = 0; has_disable = 0 }
+            {
+                sub(/\r$/, "")
+                line = $0
+                if (line !~ /^[[:space:]]*#/) {
+                    if (is_wl == "1" && line ~ /^--ozone-platform-hint=auto[[:space:]]*$/) {
+                        line = ozone_flag
+                        has_ozone = 1
+                    } else if (line ~ /^--ozone-platform(=|-hint=)/) {
+                        has_ozone = 1
+                    }
+                    if (line ~ /^--disable-features=/) {
+                        has_disable = 1
+                        if (line !~ /(^|,|=)WaylandPerSurfaceScale(,|[[:space:]]|$)/) {
+                            sub(/[[:space:]]+$/, "", line)
+                            if (line ~ /=$/) {
+                                line = line "WaylandPerSurfaceScale"
+                            } else {
+                                line = line ",WaylandPerSurfaceScale"
+                            }
+                        }
+                    }
+                }
+                print line
+            }
+            END {
+                if (!has_ozone) print ozone_flag
+                if (!has_disable) print "--disable-features=WaylandPerSurfaceScale"
+            }
+        ' "$flags_file" > "$tmp"
+    fi
+    if [ -f "$flags_file" ] && cmp -s "$tmp" "$flags_file"; then
+        rm -f "$tmp"
+    else
+        mv "$tmp" "$flags_file"
     fi
 }
 
@@ -48,6 +84,7 @@ if [ -d "$HOME/.var/app/com.brave.Browser/config" ]; then
     write_flags_file "$HOME/.var/app/com.brave.Browser/config/brave-flags.conf"
 fi
 
+desktop_changed=0
 for desk in \
     brave-browser.desktop \
     brave-browser-stable.desktop \
@@ -72,29 +109,50 @@ for desk in \
     fi
     {
         printf '# t480-wayland-ozone\n'
-        awk -v flags="$CHROMIUM_WAYLAND_FLAGS" '
-            /^Exec=/ && $0 !~ /--ozone-platform/ && $0 !~ /flatpak[[:space:]]+run/ {
-                line = substr($0, 6)
-                prefix = ""
-                if (match(line, /^env[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*/)) {
-                    prefix = substr(line, 1, RLENGTH)
-                    line = substr(line, RLENGTH + 1)
+        awk -v ozone_flag="$OZONE_PLAT_FLAG" -v is_wl="${WAYLAND_DISPLAY:+1}" '
+            { sub(/\r$/, "") }
+            /^Exec=/ && $0 !~ /flatpak[[:space:]]+run/ {
+                if (is_wl == "1" && $0 ~ /--ozone-platform-hint=auto([[:space:]]|$)/) {
+                    gsub(/--ozone-platform-hint=auto/, ozone_flag)
                 }
-                if (substr(line, 1, 1) == "\"") {
-                    if (match(line, /^"[^"]+"/)) {
-                        print "Exec=" prefix substr(line, 1, RLENGTH) " " flags substr(line, RLENGTH + 1)
+                if ($0 ~ /--disable-features=[^[:space:]]*/ && $0 !~ /WaylandPerSurfaceScale/) {
+                    if (match($0, /--disable-features=[^[:space:]]*/)) {
+                        df = substr($0, RSTART, RLENGTH)
+                        sep = (df ~ /=$/) ? "" : ","
+                        $0 = substr($0, 1, RSTART - 1) df sep "WaylandPerSurfaceScale" substr($0, RSTART + RLENGTH)
+                    }
+                }
+                add = ""
+                if ($0 !~ /--ozone-platform/) add = ozone_flag
+                if ($0 !~ /WaylandPerSurfaceScale/) add = (add != "" ? add " " : "") "--disable-features=WaylandPerSurfaceScale"
+                if (add != "") {
+                    line = substr($0, 6)
+                    prefix = ""
+                    if (match(line, /^env[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]+[[:space:]]+)*/)) {
+                        prefix = substr(line, 1, RLENGTH)
+                        line = substr(line, RLENGTH + 1)
+                    }
+                    if (substr(line, 1, 1) == "\"") {
+                        if (match(line, /^"[^"]+"/)) {
+                            print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RSTART + RLENGTH)
+                            next
+                        }
+                    } else if (match(line, /^[^[:space:]]+/)) {
+                        print "Exec=" prefix substr(line, 1, RLENGTH) " " add substr(line, RSTART + RLENGTH)
                         next
                     }
-                } else if (match(line, /^[^[:space:]]+/)) {
-                    print "Exec=" prefix substr(line, 1, RLENGTH) " " flags substr(line, RLENGTH + 1)
-                    next
                 }
             }
             { print }
         ' "$src"
     } > "$dst.tmp"
-    mv "$dst.tmp" "$dst"
-    chmod 0644 "$dst"
+    if [ -f "$dst" ] && cmp -s "$dst.tmp" "$dst"; then
+        rm -f "$dst.tmp"
+    else
+        mv "$dst.tmp" "$dst"
+        chmod 0644 "$dst"
+        desktop_changed=1
+    fi
 done
 
 for cmd in brave-browser brave-browser-stable brave chromium chromium-browser google-chrome vivaldi-stable microsoft-edge opera; do
@@ -112,31 +170,70 @@ for cmd in brave-browser brave-browser-stable brave chromium chromium-browser go
 #!/usr/bin/env bash
 # t480-wayland-ozone
 extra=()
-case " \$* " in
-    *" --ozone-platform"*) ;;
-    *)
-        if [ -n "\${WAYLAND_DISPLAY:-}" ]; then
-            extra+=("--ozone-platform=wayland")
-        else
-            extra+=("--ozone-platform-hint=auto")
-        fi
-        ;;
-esac
-case " \$* " in
-    *" --disable-features"*) ;;
-    *) extra+=("--disable-features=WaylandPerSurfaceScale") ;;
-esac
-exec "$sys_bin" "\${extra[@]}" "\$@"
+args=("\$@")
+has_ozone=0
+has_disable_features=0
+for i in "\${!args[@]}"; do
+    case "\${args[\$i]}" in
+        --ozone-platform=*) has_ozone=1 ;;
+        --ozone-platform-hint=auto)
+            if [ -n "\${WAYLAND_DISPLAY:-}" ]; then
+                args[\$i]="--ozone-platform=wayland"
+            fi
+            has_ozone=1
+            ;;
+        --ozone-platform*) has_ozone=1 ;;
+        --disable-features=)
+            has_disable_features=1
+            args[\$i]="--disable-features=WaylandPerSurfaceScale"
+            ;;
+        --disable-features=*)
+            has_disable_features=1
+            case ",\${args[\$i]#--disable-features=}," in
+                *,WaylandPerSurfaceScale,*) ;;
+                *) args[\$i]="\${args[\$i]},WaylandPerSurfaceScale" ;;
+            esac
+            ;;
+    esac
+done
+if [ "\$has_ozone" -eq 0 ]; then
+    if [ -n "\${WAYLAND_DISPLAY:-}" ]; then
+        extra+=("--ozone-platform=wayland")
+    else
+        extra+=("--ozone-platform-hint=auto")
+    fi
+fi
+if [ "\$has_disable_features" -eq 0 ]; then
+    extra+=("--disable-features=WaylandPerSurfaceScale")
+fi
+exec "$sys_bin" \${extra[@]+"\${extra[@]}"} \${args[@]+"\${args[@]}"}
 EOF
-        mv "$user_bin.tmp" "$user_bin"
-        chmod 0755 "$user_bin"
+        if [ -f "$user_bin" ] && cmp -s "$user_bin.tmp" "$user_bin"; then
+            rm -f "$user_bin.tmp"
+        else
+            mv "$user_bin.tmp" "$user_bin"
+            chmod 0755 "$user_bin"
+        fi
     fi
 done
 
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
-fi
+if [ "$desktop_changed" -eq 1 ]; then
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+    fi
 
-if [ -x "$BIN_DIR/sysmenu" ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
-    "$BIN_DIR/sysmenu" reload-apps >/dev/null 2>&1 || true
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        _rt="${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}"
+        _fifo="$_rt/sysmenu.fifo"
+        _lock="$_rt/sysmenu-daemon.lock"
+        _sess="$_rt/sysmenu.session"
+        if [ -p "$_fifo" ] && [ -e "$_lock" ] && ! ( exec 8<"$_lock" && flock -n 8 ) 2>/dev/null && [ -r "$_sess" ]; then
+            { IFS= read -r _swl || true; IFS= read -r _ssig || true; } < "$_sess"
+            if [ -z "${WAYLAND_DISPLAY:-}" ] || [ "$_swl" = "$WAYLAND_DISPLAY" ]; then
+                if [ "$_ssig" = "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+                    timeout 0.5 sh -c 'printf "reload-apps\n" > "$1"' _ "$_fifo" >/dev/null 2>&1 || true
+                fi
+            fi
+        fi
+    fi
 fi

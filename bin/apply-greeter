@@ -9,7 +9,7 @@ command -v cage >/dev/null 2>&1 || pkgs+=(cage)
 if ! /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk' 2>/dev/null; then
     pkgs+=(python3-gi gir1.2-gtk-4.0)
 fi
-if command -v fc-list >/dev/null 2>&1 && ! fc-list | grep -qi "JetBrains Mono"; then
+if command -v fc-list >/dev/null 2>&1 && ! fc-list : family 2>/dev/null | grep -i "JetBrains Mono" >/dev/null; then
     pkgs+=(fonts-jetbrains-mono)
 fi
 if [ "${#pkgs[@]}" -gt 0 ]; then
@@ -108,30 +108,58 @@ user = "${GREETD_USER}"
 EOF
 sudo chmod 0644 /etc/greetd/config.toml
 
-/usr/bin/python3 -m py_compile /etc/greetd/t480-greeter
+tmp_pyc="$(mktemp "${TMPDIR:-/tmp}/t480-greeter.XXXXXX.pyc")"
+trap 'rm -f "${tmp_pyc:-}"' EXIT
+/usr/bin/python3 -B -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' /etc/greetd/t480-greeter "$tmp_pyc"
+rm -f "$tmp_pyc"
+trap - EXIT
 
-if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk' 2>/dev/null; then
-    /usr/bin/python3 - <<'PY4_EOF' || echo "Warning: GTK4 reported a CSS parsing issue above."
-import gi, sys
+if [ -x /usr/bin/python3 ] && /usr/bin/python3 -B -c 'import gi; gi.require_version("Gtk","4.0"); from gi.repository import Gtk' 2>/dev/null; then
+    /usr/bin/python3 -B - "$GREETER_STYLE" <<'PY4_EOF' || echo "Warning: GTK4 reported a CSS parsing issue above."
+import ast, gi, sys
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
+
+style_mode = sys.argv[1] if len(sys.argv) > 1 else "glass"
+with open("/etc/greetd/greeter.css", "r", encoding="utf-8") as fh:
+    css_text = fh.read()
+
+if style_mode in ("tinted", "solid", "original"):
+    overrides = {}
+    with open("/etc/greetd/t480-greeter", "r", encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), filename="/etc/greetd/t480-greeter")
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in ("TINTED_CSS_OVERRIDES", "SOLID_CSS_OVERRIDES", "BORDER_CSS_OVERRIDES"):
+                overrides[name] = ast.literal_eval(node.value)
+    if style_mode == "tinted":
+        css_text += "\n" + overrides.get("TINTED_CSS_OVERRIDES", "")
+    elif style_mode == "solid":
+        css_text += "\n" + overrides.get("SOLID_CSS_OVERRIDES", "")
+    elif style_mode == "original":
+        css_text += "\n" + overrides.get("SOLID_CSS_OVERRIDES", "") + "\n" + overrides.get("BORDER_CSS_OVERRIDES", "")
+
 errors = []
 p = Gtk.CssProvider()
 p.connect("parsing-error", lambda _p, sec, err: errors.append(f"line {getattr(sec.get_start_location(), 'lines', 0) + 1}: {err.message}"))
 try:
-    p.load_from_path("/etc/greetd/greeter.css")
+    if hasattr(p, "load_from_string"):
+        p.load_from_string(css_text)
+    else:
+        p.load_from_data(css_text.encode("utf-8"))
 except Exception as exc:
     errors.append(str(exc))
 if errors:
     for e in errors:
         print("GTK4 CSS error:", e, file=sys.stderr)
     sys.exit(1)
-print("GTK4 CSS syntax verified OK.")
+print(f"GTK4 CSS syntax verified OK (style: {style_mode}).")
 PY4_EOF
 fi
 
-if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import gi; gi.require_version("Gtk","3.0"); from gi.repository import Gtk' 2>/dev/null; then
-    /usr/bin/python3 - <<'PY3_EOF' || echo "Warning: GTK3 reported a CSS parsing issue above."
+if [ -x /usr/bin/python3 ] && /usr/bin/python3 -B -c 'import gi; gi.require_version("Gtk","3.0"); from gi.repository import Gtk' 2>/dev/null; then
+    /usr/bin/python3 -B - <<'PY3_EOF' || echo "Warning: GTK3 reported a CSS parsing issue above."
 import gi, sys
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
@@ -149,12 +177,12 @@ if errors:
 print("GTK3 CSS fallback syntax verified OK.")
 PY3_EOF
 fi
-if [ -f /etc/systemd/system/greetd.service.d/plymouth.conf ] && grep -q 'Conflicts=plymouth-quit.service' /etc/systemd/system/greetd.service.d/plymouth.conf; then
+if [ -f /etc/systemd/system/greetd.service.d/plymouth.conf ] && grep 'Conflicts=plymouth-quit.service' /etc/systemd/system/greetd.service.d/plymouth.conf >/dev/null; then
     sudo rm -f /etc/systemd/system/greetd.service.d/plymouth.conf
     sudo rmdir --ignore-fail-on-non-empty /etc/systemd/system/greetd.service.d 2>/dev/null || true
     sudo systemctl daemon-reload
 fi
 sudo systemctl enable greetd
-echo "Catppuccin Mocha boot login screen installed to /etc/greetd (wallpaper: ${wall_installed:-solid #1e1e2e})."
+echo "Catppuccin Mocha boot login screen installed to /etc/greetd (style: ${GREETER_STYLE}, wallpaper: ${wall_installed:-solid #1e1e2e})."
 echo "Test inside Hyprland without rebooting (preview mode):"
 echo "  /etc/greetd/t480-greeter --css /etc/greetd/greeter.css"

@@ -6,7 +6,7 @@
 #   sysmenu open <power|launcher|clipboard|keybinds|screenshot|tray> [toggle|show|hide]
 #   sysmenu send <raw fifo command>
 #   sysmenu close
-#   sysmenu reload-apps
+#   sysmenu reload-apps [--if-running]
 #   sysmenu style [glass|tinted|solid|original]
 #   sysmenu start
 #   sysmenu stop
@@ -228,7 +228,7 @@ signal_waybar_rtmin9() {
 tray_popup_pids() {
     local pid
     for pid in $(pgrep -u "$ME" -x waybar 2>/dev/null || true); do
-        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'tray-popup\.jsonc'; then
+        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep 'tray-popup\.jsonc' >/dev/null; then
             printf '%s\n' "$pid"
         fi
     done
@@ -340,7 +340,7 @@ show_status() {
     local dpid mpid tpid supervisor ping_state
     dpid="$(pgrep -u "$ME" -fn '[l]ocal/bin/sysmenu-daemon' 2>/dev/null || true)"
     mpid="$(pgrep -u "$ME" -xn mako 2>/dev/null || true)"
-    tpid="$(tray_popup_pids | head -n1)"
+    tpid="$(tray_popup_pids | head -n1 || true)"
 
     if has_systemd_unit && systemctl --user is-active --quiet "$UNIT" 2>/dev/null; then
         supervisor="systemd --user ($UNIT)"
@@ -415,6 +415,10 @@ case "$cmd" in
         reset_submap
         ;;
     reload-apps)
+        if [ "${1:-}" = "--if-running" ]; then
+            send_fifo "reload-apps" || true
+            exit 0
+        fi
         if send_fifo_ensure "reload-apps"; then
             echo "sysmenu: app list refresh scheduled."
         else

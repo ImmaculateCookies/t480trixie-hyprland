@@ -10,12 +10,16 @@ while true; do
   total=0; n=0; on_ac=0
   for ac in /sys/class/power_supply/AC*/online /sys/class/power_supply/ADP*/online; do
     [ -r "$ac" ] || continue
-    [ "$(<"$ac")" = "1" ] && on_ac=1
+    ac_val="$(tr -dc '0-9' <"$ac" 2>/dev/null || true)"
+    [ "$ac_val" = "1" ] && on_ac=1
   done
   for b in /sys/class/power_supply/BAT*; do
     [ -r "$b/capacity" ] || continue
-    total=$((total + $(<"$b/capacity"))); n=$((n + 1))
-    [ -r "$b/status" ] && [ "$(<"$b/status")" = "Charging" ] && on_ac=1
+    cap="$(tr -dc '0-9' <"$b/capacity" 2>/dev/null || true)"
+    [ -n "$cap" ] || continue
+    total=$((total + 10#$cap)); n=$((n + 1))
+    bstat="$(tr -d '\r\n' <"$b/status" 2>/dev/null || true)"
+    [ "$bstat" = "Charging" ] && on_ac=1
   done
   if [ "$n" -gt 0 ]; then
     pct=$((total / n))

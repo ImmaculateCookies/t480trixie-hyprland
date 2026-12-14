@@ -14,7 +14,7 @@ modules/
   01-hyprland.sh             # Hyprland Lua config, idle, lock screen, Alt+Tab shim
   02-greeter.sh              # greetd + cage + unified GTK4 login configs
   03-waybar.sh               # Waybar rounded/flush style, border toggle, tray popup
-  04-desktop-apps.sh         # Mako notifications, Kitty, and optional Fuzzel dmenu
+  04-desktop-apps.sh         # Mako notifications, Kitty, Thunar terminal action, Fuzzel
   05-scripts.sh              # Unified sysmenu daemon, systemd watchdog, helper scripts
   06-theming.sh              # GTK 3/4, Qt6 (qt6ct), and Qt5 (qt5ct) palette
   07-system.sh               # Package check, optional HyprMod, Plymouth, firewall
@@ -30,6 +30,8 @@ config/
   fuzzel/                    # fuzzel.ini (optional Catppuccin dmenu fallback config)
   mako/                      # config (notification & OSD daemon)
   kitty/                     # kitty.conf
+  Thunar/                    # uca.xml (Open Terminal Here -> kitty)
+  xfce4/                     # helpers.rc (TerminalEmulator=kitty)
   gtk/                       # settings.ini, gtk-3.0.css, gtk-4.0.css (Thunar + popup/dialog CSS)
   qt6ct/                     # qt6ct.conf + colors/catppuccin-mocha.conf
   qt5ct/                     # qt5ct.conf + colors/catppuccin-mocha.conf

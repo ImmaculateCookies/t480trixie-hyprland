@@ -17,6 +17,7 @@ RICE_BRANCH="${RICE_BRANCH:-$DEFAULT_BRANCH}"
 RICE_SUBDIR="${RICE_SUBDIR:-$DEFAULT_SUBDIR}"
 RICE_REMOTE="${RICE_REMOTE:-0}"
 SELECT_INTERACTIVE="0"
+HAS_ONLY_FLAG="0"
 SELECTED_TARGETS=()
 SKIPPED_SECTIONS=()
 
@@ -24,7 +25,7 @@ ALL_SECTIONS=(
     "hyprland:01-hyprland.sh:Hyprland config, idle, lock screen, and Alt+Tab shim"
     "greeter:02-greeter.sh:Catppuccin Mocha greetd + cage + unified GTK4 login screen"
     "waybar:03-waybar.sh:Minimal Waybar (rounded/flush), outer border, and tray popup"
-    "desktop:04-desktop-apps.sh:Mako notifications, Kitty terminal, and optional Fuzzel dmenu"
+    "desktop:04-desktop-apps.sh:Mako notifications, Kitty terminal, Thunar actions, and optional Fuzzel"
     "scripts:05-scripts.sh:Unified sysmenu daemon, systemd watchdog, and helper scripts"
     "theming:06-theming.sh:GTK 3/4, Qt6 (qt6ct), and Qt5 (qt5ct) Catppuccin Mocha palette"
     "system:07-system.sh:Package check, optional HyprMod, Plymouth splash, and firewall"
@@ -35,6 +36,7 @@ ALL_COMPONENTS=(
     "helpers:Hardware OSD, battery-notify, screen recorder toggle, and theme switcher"
     "mako:Notification & OSD daemon config (~/.config/mako/config)"
     "kitty:Translucent Catppuccin Mocha terminal config"
+    "thunar:Thunar Open Terminal Here custom action + XFCE kitty helper"
     "fuzzel:Optional Catppuccin Mocha dmenu fallback config"
     "gtk:GTK 3/4 settings, Catppuccin popup/dialog CSS + apply-theme"
     "qt:Qt5 (qt5ct) and Qt6 (qt6ct) Catppuccin Mocha color palettes"
@@ -115,24 +117,26 @@ while [ "$#" -gt 0 ]; do
     case "$1" in
         --only)
             [ "$#" -ge 2 ] || { echo "Missing argument for --only" >&2; exit 1; }
+            HAS_ONLY_FLAG="1"
             IFS=',' read -r -a _parts <<< "$2"
-            SELECTED_TARGETS+=("${_parts[@]}")
+            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
             shift 2
             ;;
         --only=*)
+            HAS_ONLY_FLAG="1"
             IFS=',' read -r -a _parts <<< "${1#--only=}"
-            SELECTED_TARGETS+=("${_parts[@]}")
+            SELECTED_TARGETS+=(${_parts[@]+"${_parts[@]}"})
             shift
             ;;
         --skip)
             [ "$#" -ge 2 ] || { echo "Missing argument for --skip" >&2; exit 1; }
             IFS=',' read -r -a _parts <<< "$2"
-            SKIPPED_SECTIONS+=("${_parts[@]}")
+            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
             shift 2
             ;;
         --skip=*)
             IFS=',' read -r -a _parts <<< "${1#--skip=}"
-            SKIPPED_SECTIONS+=("${_parts[@]}")
+            SKIPPED_SECTIONS+=(${_parts[@]+"${_parts[@]}"})
             shift
             ;;
         -s|--select|--interactive)
@@ -333,13 +337,19 @@ add_unique_target() {
 }
 
 if [ "${#SELECTED_TARGETS[@]}" -eq 0 ]; then
+    if [ "$HAS_ONLY_FLAG" = "1" ]; then
+        echo "--only requires at least one section or component name. Run with --list to see valid options." >&2
+        exit 1
+    fi
     for entry in "${ALL_SECTIONS[@]}"; do
         IFS=':' read -r name _ _ <<< "$entry"
         add_unique_target "$name"
     done
 else
+    non_empty_targets="0"
     for req in "${SELECTED_TARGETS[@]}"; do
         [ -n "$req" ] || continue
+        non_empty_targets="1"
         if is_known_section "$req" || is_known_component "$req"; then
             add_unique_target "$req"
         else
@@ -347,6 +357,10 @@ else
             exit 1
         fi
     done
+    if [ "$HAS_ONLY_FLAG" = "1" ] && [ "$non_empty_targets" = "0" ]; then
+        echo "--only requires at least one section or component name. Run with --list to see valid options." >&2
+        exit 1
+    fi
 fi
 
 if [ "${#RUN_LIST[@]}" -eq 0 ]; then
@@ -360,7 +374,7 @@ for s in "${RUN_LIST[@]}"; do
     if [ "$s" = "waybar" ] || [ "$s" = "hyprland" ]; then
         needs_waybar_prompts="1"
     fi
-    if [ "$s" = "hyprland" ] || [ "$s" = "scripts" ] || [ "$s" = "sysmenu" ] || [ "$s" = "greeter" ] || [ "$s" = "greeter-apply" ]; then
+    if [ "$s" = "hyprland" ] || [ "$s" = "scripts" ] || [ "$s" = "sysmenu" ] || [ "$s" = "greeter" ] || [ "$s" = "greeter-apply" ] || [ "$s" = "system" ]; then
         needs_menu_prompts="1"
     fi
 done

@@ -32,14 +32,25 @@ fi
 install_bin "bin/tray-drawer-toggle"
 rm -f "$HOME/.local/bin/tray-backdrop"
 
+if [ -f "$C/hypr/hyprland.lua" ]; then
+    if [ "$wb_style" = "flush" ]; then
+        sed -i -E 's/(move = \{ "monitor_w - window_w - 14", )[0-9]+ \}/\146 }/' "$C/hypr/hyprland.lua"
+    else
+        sed -i -E 's/(move = \{ "monitor_w - window_w - 14", )[0-9]+ \}/\152 }/' "$C/hypr/hyprland.lua"
+    fi
+fi
+
 if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v waybar >/dev/null 2>&1; then
     wb_user="$(id -un)"
     wb_runtime="${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}"
     mkdir -p "$wb_runtime" && chmod 700 "$wb_runtime" 2>/dev/null || true
 
-    # Close any open sysmenu overlay BEFORE stopping Waybar (never signal freshly spawned Waybar)
+    # Close any open sysmenu overlay BEFORE stopping Waybar (non-blocking; never spawn daemon just to close)
     if [ -x "$HOME/.local/bin/sysmenu" ]; then
-        "$HOME/.local/bin/sysmenu" send close-all >/dev/null 2>&1 || true
+        "$HOME/.local/bin/sysmenu" close >/dev/null 2>&1 || true
+    fi
+    if command -v hyprctl >/dev/null 2>&1; then
+        hyprctl reload >/dev/null 2>&1 || true
     fi
 
     pkill -u "$wb_user" -f '[l]ocal/bin/tray-backdrop' 2>/dev/null || true

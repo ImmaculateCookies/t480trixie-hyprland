@@ -26,7 +26,7 @@ if [ "${1:-}" = "--uninstall" ] || [ "${1:-}" = "uninstall" ]; then
 
     if [ -f /etc/greetd/environments ]; then
         sudo cp /etc/greetd/environments "/etc/greetd/environments.bak-${STAMP}"
-        grep -vx 'start-hyprland-quiet' /etc/greetd/environments | sudo tee /etc/greetd/environments.tmp >/dev/null || true
+        { grep -vx 'start-hyprland-quiet' /etc/greetd/environments || true; } | sudo tee /etc/greetd/environments.tmp >/dev/null
         sudo mv /etc/greetd/environments.tmp /etc/greetd/environments
         sudo chmod 0644 /etc/greetd/environments
     fi
@@ -1223,7 +1223,7 @@ else
     sudo rmdir --ignore-fail-on-non-empty /etc/systemd/system/plymouth-quit.service.d 2>/dev/null || true
 fi
 
-if systemctl is-enabled plymouth-quit.service 2>/dev/null | grep -q '^masked$'; then
+if systemctl is-enabled plymouth-quit.service 2>/dev/null | grep '^masked$' >/dev/null; then
     echo "Warning: plymouth-quit.service is masked; unmasking so Plymouth exits cleanly at boot."
     sudo systemctl unmask plymouth-quit.service || true
 fi

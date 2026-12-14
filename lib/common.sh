@@ -127,6 +127,14 @@ prompt_waybar_options() {
 prompt_menu_options() {
     local default_style="${1:-glass}"
 
+    if [ -z "${MENU_STYLE:-}" ] && [ -n "${C:-}" ] && [ -r "$C/sysmenu/style" ]; then
+        local saved_style=""
+        saved_style="$(tr -d '[:space:]' < "$C/sysmenu/style" 2>/dev/null || true)"
+        case "${saved_style,,}" in
+            glass|tinted|solid|original) default_style="${saved_style,,}" ;;
+        esac
+    fi
+
     if [ -z "${MENU_STYLE:-}" ]; then
         if [ -t 0 ]; then
             local def_num="1"
@@ -216,6 +224,11 @@ run_component() {
             mkdir -p "$C/kitty"
             install_cfg "config/kitty/kitty.conf" "$C/kitty/kitty.conf"
             ;;
+        thunar)
+            mkdir -p "$C/Thunar" "$C/xfce4"
+            install_cfg "config/Thunar/uca.xml" "$C/Thunar/uca.xml"
+            install_cfg "config/xfce4/helpers.rc" "$C/xfce4/helpers.rc"
+            ;;
         fuzzel)
             mkdir -p "$C/fuzzel"
             install_cfg "config/fuzzel/fuzzel.ini" "$C/fuzzel/fuzzel.ini"
@@ -240,7 +253,8 @@ run_component() {
             sed -i "s|__HOME__|$HOME|g" "$C/qt6ct/qt6ct.conf" "$C/qt5ct/qt5ct.conf"
             ;;
         greeter-apply)
-            mkdir -p "$C/greetd" "$HOME/.local/bin"
+            mkdir -p "$C/greetd" "$C/sysmenu" "$HOME/.local/bin"
+            printf '%s\n' "${MENU_STYLE:-glass}" > "$C/sysmenu/style"
             install_cfg "config/greetd/t480-greeter" "$C/greetd/t480-greeter" 0755
             install_cfg "config/greetd/greeter.css" "$C/greetd/greeter.css"
             install_cfg "config/greetd/gtkgreet.css" "$C/greetd/gtkgreet.css"
@@ -249,7 +263,10 @@ run_component() {
             install_cfg "config/greetd/launch-cage" "$C/greetd/launch-cage" 0755
             install_cfg "config/greetd/config.toml" "$C/greetd/config.toml"
             install_bin "bin/apply-greeter"
-            "$HOME/.local/bin/apply-greeter"
+            if [ -x "$HOME/.local/bin/sysmenu" ]; then
+                "$HOME/.local/bin/sysmenu" style "${MENU_STYLE:-glass}" >/dev/null 2>&1 || true
+            fi
+            MENU_STYLE="${MENU_STYLE:-glass}" "$HOME/.local/bin/apply-greeter"
             ;;
         bootsplash)
             mkdir -p "$HOME/.local/bin"

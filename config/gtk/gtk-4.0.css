@@ -123,12 +123,82 @@ filechooser actionbar {
 }
 
 filechooser placessidebar row:hover {
-  background-color: rgba(49, 50, 68, 0.6);
+  background-color: #222333;
   color: #cdd6f4;
 }
 
 filechooser placessidebar row:selected {
-  background-color: #313244;
+  background-color: #2a2c3d;
+  color: #cba6f7;
+}
+
+filechooser placessidebar row:selected:hover {
+  background-color: #222333;
+  color: #cba6f7;
+}
+
+filechooser #pathbarbox {
+  background-color: #1e1e2e;
+  border-bottom: 1px solid #313244;
+  padding: 6px 8px;
+}
+
+filechooser pathbar,
+filechooser pathbar.linked,
+filechooser .path-bar,
+filechooser .linked.path-bar {
+  background-color: #181825;
+  border: 1px solid #313244;
+  border-radius: 8px;
+  padding: 2px;
+  box-shadow: none;
+}
+
+filechooser pathbar > button,
+filechooser pathbar button,
+filechooser pathbar.linked > button,
+filechooser .path-bar button,
+filechooser .linked.path-bar > button,
+filechooser .linked.path-bar button {
+  background-color: transparent;
+  color: #a6adc8;
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+  outline: none;
+}
+
+filechooser pathbar > button:hover,
+filechooser pathbar button:hover,
+filechooser pathbar.linked > button:hover,
+filechooser .path-bar button:hover,
+filechooser .linked.path-bar > button:hover,
+filechooser .linked.path-bar button:hover {
+  background-color: #232434;
+  border: none;
+  color: #cdd6f4;
+}
+
+filechooser pathbar > button:checked,
+filechooser pathbar button:checked,
+filechooser pathbar.linked > button:checked,
+filechooser .path-bar button:checked,
+filechooser .linked.path-bar > button:checked,
+filechooser .linked.path-bar button:checked {
+  background-color: #2a2c3d;
+  border: none;
+  color: #cba6f7;
+  font-weight: 600;
+}
+
+filechooser pathbar > button:checked:hover,
+filechooser pathbar button:checked:hover,
+filechooser pathbar.linked > button:checked:hover,
+filechooser .path-bar button:checked:hover,
+filechooser .linked.path-bar > button:checked:hover,
+filechooser .linked.path-bar button:checked:hover {
+  background-color: #202230;
+  border: none;
   color: #cba6f7;
 }
 
@@ -140,11 +210,16 @@ filechooser gridview {
 
 filechooser columnview row:selected,
 filechooser gridview child:selected {
-  background-color: rgba(203, 166, 247, 0.28);
+  background-color: #2d2942;
   color: #cdd6f4;
 }
 
-filechooser entry,
+filechooser columnview row:selected:hover,
+filechooser gridview child:selected:hover {
+  background-color: #252236;
+  color: #cdd6f4;
+}
+
 window.dialog entry,
 window.messagedialog entry,
 widget.dialog-floating entry {
@@ -154,31 +229,68 @@ widget.dialog-floating entry {
   border-radius: 8px;
 }
 
-filechooser entry:focus-within,
 window.dialog entry:focus-within,
 window.messagedialog entry:focus-within,
 widget.dialog-floating entry:focus-within {
   border-color: #cba6f7;
 }
 
+filechooser entry,
+filechooser entry:hover,
+filechooser entry:focus,
+filechooser entry:focus-within,
+filechooser entry:disabled,
+filechooser .linked > entry,
+filechooser .linked > entry:focus-within,
+filechooser entry > text {
+  background-color: #11111b;
+  color: #cdd6f4;
+  caret-color: #cba6f7;
+  border: none;
+  border-width: 0;
+  border-style: none;
+  border-color: transparent;
+  border-radius: 8px;
+  box-shadow: none;
+  outline: none;
+  outline-width: 0;
+  padding: 5px 10px;
+}
+
+filechooser entry selection,
+filechooser entry > text selection {
+  background-color: #322d4a;
+  color: #cdd6f4;
+}
+
 window.dialog button,
 window.messagedialog button,
 widget.dialog-floating button,
 filechooser button {
-  background-color: #313244;
+  background-color: #262838;
   color: #cdd6f4;
-  border: 1px solid #45475a;
+  border: 1px solid #313244;
   border-radius: 8px;
   text-shadow: none;
-  -gtk-icon-shadow: none;
 }
 
 window.dialog button:hover,
 window.messagedialog button:hover,
 widget.dialog-floating button:hover,
-filechooser button:hover {
-  background-color: #45475a;
-  border-color: #cba6f7;
+filechooser button:hover,
+filechooser button:focus-visible {
+  background-color: #1e1f2d;
+  border-color: #45475a;
+  color: #cdd6f4;
+}
+
+window.dialog button:active,
+window.messagedialog button:active,
+widget.dialog-floating button:active,
+filechooser button:active {
+  background-color: #181825;
+  border-color: #45475a;
+  color: #cdd6f4;
 }
 
 window.dialog button.suggested-action,
@@ -190,7 +302,24 @@ filechooser button.suggested-action {
   border-color: #cba6f7;
   font-weight: 600;
   text-shadow: none;
-  -gtk-icon-shadow: none;
+}
+
+window.dialog button.suggested-action:hover,
+window.messagedialog button.suggested-action:hover,
+widget.dialog-floating button.suggested-action:hover,
+filechooser button.suggested-action:hover {
+  background-color: #a682df;
+  border-color: #a682df;
+  color: #11111b;
+}
+
+window.dialog button.suggested-action:active,
+window.messagedialog button.suggested-action:active,
+widget.dialog-floating button.suggested-action:active,
+filechooser button.suggested-action:active {
+  background-color: #8c69c5;
+  border-color: #8c69c5;
+  color: #11111b;
 }
 
 window.dialog button.destructive-action,
@@ -202,5 +331,22 @@ filechooser button.destructive-action {
   border-color: #f38ba8;
   font-weight: 600;
   text-shadow: none;
-  -gtk-icon-shadow: none;
+}
+
+window.dialog button.destructive-action:hover,
+window.messagedialog button.destructive-action:hover,
+widget.dialog-floating button.destructive-action:hover,
+filechooser button.destructive-action:hover {
+  background-color: #d97290;
+  border-color: #d97290;
+  color: #11111b;
+}
+
+window.dialog button.destructive-action:active,
+window.messagedialog button.destructive-action:active,
+widget.dialog-floating button.destructive-action:active,
+filechooser button.destructive-action:active {
+  background-color: #bf5b79;
+  border-color: #bf5b79;
+  color: #11111b;
 }

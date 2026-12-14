@@ -1,18 +1,48 @@
 #!/usr/bin/env bash
 # Super+Shift+R: record a region. Super+Ctrl+R: record the screen. Same key stops.
-if pgrep -u "$(id -un)" -x wf-recorder >/dev/null; then
-  pkill -INT -u "$(id -un)" -x wf-recorder
-  notify-send "Recording saved" "~/Videos"
+set -euo pipefail
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send "$@" 2>/dev/null || true
+}
+
+if pgrep -u "$(id -un)" -x wf-recorder >/dev/null 2>&1; then
+  pkill -INT -u "$(id -un)" -x wf-recorder 2>/dev/null || true
+  notify "Recording saved" "~/Videos"
   exit 0
 fi
-command -v wf-recorder >/dev/null || { notify-send -u critical "Recording failed" "wf-recorder is not installed"; exit 1; }
+
+command -v wf-recorder >/dev/null 2>&1 || {
+  notify -u critical "Recording failed" "wf-recorder is not installed"
+  echo "rec-toggle: wf-recorder is not installed" >&2
+  exit 1
+}
+
 mkdir -p "$HOME/Videos"
 out="$HOME/Videos/rec-$(date +%F_%H-%M-%S).mp4"
+
+run_recorder() {
+  if ! wf-recorder "$@"; then
+    [ -s "$out" ] || rm -f "$out"
+    notify -u critical "Recording failed" "wf-recorder exited with an error"
+    exit 1
+  fi
+  [ -s "$out" ] || rm -f "$out"
+}
+
 if [ "${1:-}" = "full" ]; then
-  notify-send "Recording started" "Press the same keys to stop"
-  wf-recorder -f "$out"
+  notify "Recording started" "Press the same keys to stop"
+  run_recorder -f "$out"
 else
-  region=$(slurp) && [ -n "$region" ] || exit 0
-  notify-send "Recording started" "Press the same keys to stop"
-  wf-recorder -g "$region" -f "$out"
+  command -v slurp >/dev/null 2>&1 || {
+    notify -u critical "Recording failed" "slurp is not installed"
+    echo "rec-toggle: slurp is not installed" >&2
+    exit 1
+  }
+  pgrep -u "$(id -un)" -x slurp >/dev/null 2>&1 && exit 0
+  region="$(slurp -b '#11111b66' -c '#cba6f7ff' -s '#cba6f718' -w 2 2>/dev/null || true)"
+  [ -n "$region" ] || exit 0
+  notify "Recording started" "Press the same keys to stop"
+  run_recorder -g "$region" -f "$out"
 fi

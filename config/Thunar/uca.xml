@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1700000000000000-1</unique-id>
+	<command>sh -c 'dir="${1:-$HOME}"; [ -d "$dir" ] || dir="$HOME"; exec kitty --directory "$dir"' _ %f</command>
+	<description>Open kitty terminal in this directory</description>
+	<range>*</range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+</actions>

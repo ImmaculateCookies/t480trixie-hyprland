@@ -16,6 +16,9 @@ if [ "${MENU_STYLE:-glass}" != "glass" ] && [ "${MENU_STYLE:-glass}" != "tinted"
     sed -i 's/, blur = true, ignore_alpha = 0\.45//g' "$C/hypr/hyprland.lua"
 fi
 
+mkdir -p "$C/sysmenu"
+printf '%s\n' "${MENU_STYLE:-glass}" > "$C/sysmenu/style"
+
 # Window screenshots need jq
 command -v jq >/dev/null || echo "Warning: jq is missing. Run: sudo apt install -y jq"
 install_bin "bin/alttab"
@@ -47,6 +50,6 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     fi
 
     pkill -x swaybg 2>/dev/null || true
-    setsid sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c "#1e1e2e"; else exec swaybg -c "#1e1e2e"; fi' >/dev/null 2>&1 </dev/null &
+    setsid sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.webp ]; then exec swaybg -i ~/Pictures/wall.webp -m fill -c "#1e1e2e"; else exec swaybg -c "#1e1e2e"; fi' >/dev/null 2>&1 </dev/null &
     hyprctl reload >/dev/null 2>&1 || true
 fi

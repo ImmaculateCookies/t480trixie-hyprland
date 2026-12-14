@@ -30,7 +30,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '$HOME/.local/bin/battery-notify'")
     hl.exec_cmd("sh -c 'command -v opensnitch-ui >/dev/null 2>&1 && ! pgrep -u \"$(id -un)\" -f \"[b]in/opensnitch-ui\" >/dev/null 2>&1 && sleep 2 && exec env QT_QPA_PLATFORMTHEME=qt5ct opensnitch-ui'")
     hl.exec_cmd("wl-paste --watch cliphist store")
-    hl.exec_cmd("sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c \"#1e1e2e\"; else exec swaybg -c \"#1e1e2e\"; fi'")
+    hl.exec_cmd("sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.webp ]; then exec swaybg -i ~/Pictures/wall.webp -m fill -c \"#1e1e2e\"; else exec swaybg -c \"#1e1e2e\"; fi'")
 end)
 
 hl.config({
@@ -151,7 +151,7 @@ hl.window_rule({
     name = "firefox-popups-center",
     match = {
         class = "^(firefox.*|[Ll]ibrewolf.*|[Ww]aterfox.*|[Tt]hunderbird.*)$",
-        title = "^(Library|About .*|Page Info|Clear Recent History|File Upload|Open File|Open Files|Save As|Save Image|Save Link As|Print|Enter name of file to save to.*|Sign in.*|Picture-in-Picture|Add-ons Manager)$",
+        title = "^(Library|About ((Mozilla )?Firefox|LibreWolf|Waterfox|Thunderbird)( ESR)?|Page Info|Clear Recent History|File Upload|Open File|Open Files|Save As|Save Image|Save Link As|Print|Enter name of file to save to.*|Picture-in-Picture|Add-ons Manager)$",
     },
     float = true,
     center = true,
@@ -161,7 +161,7 @@ hl.window_rule({
     name = "chromium-popups-center",
     match = {
         class = "^(.*[Bb]rave.*|.*[Cc]hromium.*|.*[Gg]oogle-[Cc]hrome.*|.*[Vv]ivaldi.*|.*[Mm]icrosoft-[Ee]dge.*|.*[Oo]pera.*)$",
-        title = "^(Save File|Save As|Save Image|Save Page|Open File|Open Files|Open Folder|Select Folder|Select File|All Files|Print|Clear browsing data|Task Manager|About .*)$",
+        title = "^(Save File|Save As|Save Image|Save Page|Open File|Open Files|Open Folder|Select Folder|Select File|All Files|Print|Clear browsing data|Task Manager|About (Brave|Chromium|Google Chrome|Vivaldi|Microsoft Edge|Opera))$",
     },
     float = true,
     center = true,
@@ -216,6 +216,7 @@ hl.window_rule({
 --   un-float back into tiling as soon as their document tab title appears.
 local handled_popups = {}
 local auto_floated_menus = {}
+local browser_tile_watch = {}
 
 local function normalize_address(addr)
     if addr == nil then return nil end
@@ -227,8 +228,12 @@ local function normalize_address(addr)
     return s
 end
 
+local function is_true(v)
+    return (v == true) or (type(v) == "number" and v ~= 0)
+end
+
 local function is_fullscreen_window(w)
-    return (w.fullscreen == true) or (type(w.fullscreen) == "number" and w.fullscreen ~= 0)
+    return is_true(w.fullscreen)
 end
 
 local function is_skipped_popup_class(cls)
@@ -258,11 +263,21 @@ local function is_portal_or_dialog_class(cls)
         or c == "zenity" or c == "yad" or c == "kdialog"
 end
 
-local function is_browser_class(cls)
+-- Firefox/LibreWolf/Waterfox under MOZ_ENABLE_WAYLAND=1 use native xdg_popup surfaces for
+-- menus; only Chromium-family browsers spawn top-level windows for anchored menus/bubbles.
+local function is_gecko_browser_class(cls)
     local c = cls:lower()
     return c:match("firefox") ~= nil or c:match("librewolf") ~= nil or c:match("waterfox") ~= nil
-        or c:match("brave") ~= nil or c:match("chromium") ~= nil or c:match("google%-chrome") ~= nil
+end
+
+local function is_chromium_browser_class(cls)
+    local c = cls:lower()
+    return c:match("brave") ~= nil or c:match("chromium") ~= nil or c:match("google%-chrome") ~= nil
         or c:match("vivaldi") ~= nil or c:match("microsoft%-edge") ~= nil or c:match("opera") ~= nil
+end
+
+local function is_browser_class(cls)
+    return is_gecko_browser_class(cls) or is_chromium_browser_class(cls)
 end
 
 local function has_existing_pid_window(w)
@@ -283,27 +298,51 @@ local function has_existing_pid_window(w)
     return false
 end
 
+local DOCUMENT_TAB_SUFFIXES = {
+    "Mozilla Firefox Private Browsing",
+    "Mozilla Firefox ESR",
+    "Mozilla Firefox",
+    "Firefox ESR",
+    "Firefox Developer Edition",
+    "Firefox",
+    "LibreWolf",
+    "Waterfox",
+    "Brave",
+    "Chromium",
+    "Google Chrome",
+    "Vivaldi",
+    "Microsoft Edge",
+    "Opera",
+    "Visual Studio Code",
+    "VSCodium",
+    "Obsidian",
+    "Thunar",
+    "Dolphin",
+    "Mozilla Thunderbird",
+    "GIMP",
+    "Inkscape",
+}
+
+local DOCUMENT_TAB_SEPARATORS = { " — ", " – ", " - " }
+
+local function ends_with(s, suffix)
+    return #s >= #suffix and s:sub(-#suffix) == suffix
+end
+
 local function is_document_tab_title(title)
     if title == "" then return false end
-    return title == "Mozilla Firefox Private Browsing"
-        or title:match(" [—%-] Mozilla Firefox Private Browsing$") ~= nil
-        or title:match(" [—%-] Mozilla Firefox$") ~= nil
-        or title:match(" [—%-] LibreWolf$") ~= nil
-        or title:match(" %- Brave$") ~= nil
-        or title:match(" %- Chromium$") ~= nil
-        or title:match(" %- Google Chrome$") ~= nil
-        or title:match(" %- Vivaldi$") ~= nil
-        or title:match(" %- Microsoft Edge$") ~= nil
-        or title:match(" %- Opera$") ~= nil
-        or title:match(" %- Visual Studio Code$") ~= nil
-        or title:match(" %- VSCodium$") ~= nil
-        or title:match(" %- Obsidian$") ~= nil
-        or title:match(" [—%-] Thunar$") ~= nil
-        or title:match(" [—%-] Dolphin$") ~= nil
-        or title:match(" [—%-] LibreOffice.*$") ~= nil
-        or title:match(" [—%-] Mozilla Thunderbird$") ~= nil
-        or title:match(" [—%-] GIMP$") ~= nil
-        or title:match(" [—%-] Inkscape$") ~= nil
+    if title == "Mozilla Firefox Private Browsing" then return true end
+    for _, sep in ipairs(DOCUMENT_TAB_SEPARATORS) do
+        for _, app in ipairs(DOCUMENT_TAB_SUFFIXES) do
+            if ends_with(title, sep .. app) then
+                return true
+            end
+        end
+        if title:find(sep .. "LibreOffice", 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
 end
 
 local function is_generic_initial_title(title)
@@ -317,26 +356,102 @@ local function is_generic_initial_title(title)
         or t == "electron" or t == "java" or t == "gtkfilechooserdialog" or t == "thunar"
 end
 
+local DYNAMIC_EXACT_TITLES = {
+    ["Save File"] = true, ["Save As"] = true, ["Save Image"] = true,
+    ["Save Link As"] = true, ["Save Page"] = true,
+    ["Open File"] = true, ["Open Files"] = true, ["Open Folder"] = true,
+    ["Select Folder"] = true, ["Select File"] = true, ["Select Files"] = true,
+    ["Choose File"] = true, ["Choose Folder"] = true, ["Choose Application"] = true,
+    ["All Files"] = true, ["File Upload"] = true,
+    ["Page Setup"] = true, ["Page Info"] = true, ["Library"] = true,
+    ["Properties"] = true, ["Keyboard Shortcuts"] = true, ["Task Manager"] = true,
+    ["Print"] = true, ["Print Preview"] = true, ["Print Setup"] = true,
+    ["Print..."] = true, ["Print…"] = true,
+    ["Authentication Required"] = true, ["Authorization Required"] = true,
+    ["Password Required"] = true, ["Passphrase Required"] = true, ["PIN Required"] = true,
+    ["Clear Recent History"] = true, ["Clear browsing data"] = true,
+    ["Create New Folder"] = true, ["Create Document"] = true,
+    ["File Operation Progress"] = true, ["Check for Updates"] = true, ["Software Update"] = true,
+}
+
+local DYNAMIC_ACTION_VERBS = {
+    "Open", "Save", "Select", "Choose", "Browse", "Pick", "Attach",
+    "Import", "Export", "Upload", "Download", "Extract", "Compress", "Create", "Rename",
+}
+
+local DYNAMIC_ACTION_NOUNS = {
+    "File", "Files", "Folder", "Folders", "Directory", "Directories",
+    "Image", "Location", "Workspace", "Archive", "Project", "Document",
+    "Audio", "Video", "New Folder",
+}
+
+local DYNAMIC_AUTH_VERBS = { "Enter", "Unlock", "Change", "Confirm" }
+local DYNAMIC_AUTH_NOUNS = {
+    "Password", "Passphrase", "Keyring", "Vault", "Database", "Wallet", "PIN", "Credentials",
+}
+local DYNAMIC_ALERT_PREFIXES = {
+    "Confirm", "Confirmation", "Overwrite", "Replace", "Warning", "Error", "Alert", "Attention", "Question",
+}
+local DYNAMIC_ABOUT_APPS = {
+    ["About Brave"] = true, ["About Chromium"] = true, ["About Google Chrome"] = true,
+    ["About Mozilla Firefox"] = true, ["About Firefox"] = true, ["About Firefox ESR"] = true,
+    ["About Mozilla Firefox ESR"] = true, ["About LibreWolf"] = true, ["About Waterfox"] = true,
+    ["About Vivaldi"] = true, ["About Microsoft Edge"] = true, ["About Opera"] = true,
+    ["About Thunar"] = true, ["About LibreOffice"] = true, ["About GIMP"] = true,
+    ["About Inkscape"] = true, ["About VLC"] = true,
+}
+
 local function is_dynamic_popup_title(title)
     if title == "" or is_document_tab_title(title) then return false end
+    if DYNAMIC_EXACT_TITLES[title] or DYNAMIC_ABOUT_APPS[title] then return true end
     if title:match("^Enter name of file to save") then return true end
-    if title:match("^(Save File|Save As|Save Image|Save Link As|Save Page|Open File|Open Files|Open Folder|Select Folder|Select File|Select Files|Choose File|Choose Folder|Choose Application|All Files|File Upload|Page Setup|Page Info|Library|Properties|Keyboard Shortcuts|Task Manager)$") then
-        return true
+
+    for _, verb in ipairs(DYNAMIC_ACTION_VERBS) do
+        local rest = title:match("^" .. verb .. "%s+(.+)$")
+        if rest then
+            rest = rest:gsub("^[aA]n?%s+", "", 1)
+            for _, noun in ipairs(DYNAMIC_ACTION_NOUNS) do
+                if rest == noun or rest:match("^" .. noun .. "[%s%.:]") or rest:match("^" .. noun .. "…") then
+                    return true
+                end
+            end
+        end
     end
-    if title:match("^(Open|Save|Select|Choose|Browse|Pick|Attach|Import|Export|Upload|Download|Extract|Compress|Create|Rename)%s+([aA]n?%s+)?(File|Files|Folder|Folders|Directory|Directories|Image|Location|Workspace|Archive|Project|Document|Audio|Video|New Folder)") then
-        return true
+
+    for _, verb in ipairs(DYNAMIC_AUTH_VERBS) do
+        local rest = title:match("^" .. verb .. "%s+(.+)$")
+        if rest then
+            for _, noun in ipairs(DYNAMIC_AUTH_NOUNS) do
+                if rest:find(noun, 1, true) ~= nil then
+                    return true
+                end
+            end
+        end
     end
-    if title:match("^Print(%s+Preview|%s+Setup|%.%.%.|…)?$") then return true end
-    if title:match("^(Authentication|Authorization|Password|Passphrase|PIN)%s+Required$") then return true end
-    if title:match("^(Enter|Unlock|Change|Confirm)%s+.*(Password|Passphrase|Keyring|Vault|Database|Wallet|PIN|Credentials)") then return true end
-    if title:match("^(Confirm|Confirmation|Overwrite|Replace|Warning|Error|Alert|Attention|Question)(%s|:|$)") then return true end
-    if title:match("^(Clear Recent History|Clear browsing data|Create New Folder|Create Document|File Operation Progress|Check for Updates|Software Update)$") then
-        return true
+
+    for _, prefix in ipairs(DYNAMIC_ALERT_PREFIXES) do
+        if title == prefix or title:match("^" .. prefix .. "[%s:]") then
+            return true
+        end
     end
-    if title:match("^About (Brave|Chromium|Google Chrome|Mozilla Firefox|Firefox|Vivaldi|Microsoft Edge|Opera|Thunar|LibreOffice|GIMP|Inkscape|VLC)$") then
-        return true
-    end
+
     return false
+end
+
+local FIREFOX_AUX_EXACT_TITLES = {
+    ["Library"] = true,
+    ["Page Info"] = true,
+    ["Add-ons Manager"] = true,
+    ["Picture-in-Picture"] = true,
+    ["Clear Recent History"] = true,
+    ["File Upload"] = true,
+}
+
+local function is_firefox_aux_title(title)
+    if title == "" then return false end
+    if FIREFOX_AUX_EXACT_TITLES[title] or DYNAMIC_ABOUT_APPS[title] then return true end
+    if title:match("^Extension: ") ~= nil then return true end
+    return is_dynamic_popup_title(title)
 end
 
 local POPUP_MAX_W = 1080
@@ -350,11 +465,12 @@ local function float_and_center_popup(w)
     if is_fullscreen_window(w) then return end
     local cls = tostring(w.class or w.initial_class or "")
     if is_skipped_popup_class(cls) then return end
-    if is_terminal_class(cls) and not w.modal then return end
+    if is_terminal_class(cls) and not is_true(w.modal) then return end
 
     handled_popups[addr] = true
+    browser_tile_watch[addr] = nil
     local target = "address:" .. addr
-    local was_floating = (w.floating == true)
+    local was_floating = is_true(w.floating)
     if not was_floating then
         hl.dispatch(hl.dsp.window.float({ action = "set", window = target }))
     end
@@ -382,21 +498,44 @@ local function evaluate_popup_window(w, from_title_event)
     local title = tostring(w.title or w.initial_title or "")
     local init_t = tostring(w.initial_title or "")
     local target = "address:" .. addr
+    local is_modal = is_true(w.modal)
+    local is_floating = is_true(w.floating)
 
-    -- Never keep browser tabs or DevTools floating: if a static untitled-popup rule or dynamic
-    -- menu guard floated a newly opened Ctrl+N window before its title settled, restore tiling.
-    if is_document_tab_title(title) or title:match("^DevTools") or title:match("^Developer Tools") then
-        if auto_floated_menus[addr] or ((not from_title_event) and (w.floating == true) and is_browser_class(cls) and is_generic_initial_title(init_t)) then
-            auto_floated_menus[addr] = nil
-            if w.floating == true then
+    if not from_title_event and is_gecko_browser_class(cls) then
+        if not is_modal and not is_firefox_aux_title(title) then
+            browser_tile_watch[addr] = true
+            if is_floating then
                 hl.dispatch(hl.dsp.window.float({ action = "unset", window = target }))
             end
+        end
+    end
+
+    -- Never keep browser tabs or DevTools floating: if a static untitled-popup rule, transient
+    -- parent hint, or dynamic menu guard floated a newly opened Ctrl+N / Super+B window, restore tiling.
+    if is_document_tab_title(title) or title:match("^DevTools") or title:match("^Developer Tools") then
+        if auto_floated_menus[addr] or browser_tile_watch[addr] or (is_floating and is_browser_class(cls) and is_generic_initial_title(init_t)) then
+            auto_floated_menus[addr] = nil
+            browser_tile_watch[addr] = nil
+            if is_floating then
+                hl.dispatch(hl.dsp.window.float({ action = "unset", window = target }))
+            end
+        else
+            browser_tile_watch[addr] = nil
         end
         return
     end
 
+    if from_title_event and browser_tile_watch[addr] then
+        if is_modal or is_portal_or_dialog_class(cls) or is_firefox_aux_title(title) then
+            browser_tile_watch[addr] = nil
+        elseif is_generic_initial_title(title) and is_floating then
+            hl.dispatch(hl.dsp.window.float({ action = "unset", window = target }))
+            return
+        end
+    end
+
     if from_title_event and auto_floated_menus[addr] then
-        if w.modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
+        if is_modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
             auto_floated_menus[addr] = nil
             float_and_center_popup(w)
         end
@@ -408,16 +547,16 @@ local function evaluate_popup_window(w, from_title_event)
     end
 
     -- Genuine separate dialog windows: float, clamp <= 1080x740, and center.
-    if w.modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
+    if is_modal or is_portal_or_dialog_class(cls) or is_dynamic_popup_title(title) then
         auto_floated_menus[addr] = nil
         float_and_center_popup(w)
         return
     end
 
-    -- Anchored in-app menus/bubbles (e.g. Brave's 3-bar menu): float in place without centering
-    -- or resizing so Hyprland's dwindle layout never tiles them oversized on the side.
-    if not from_title_event and is_browser_class(cls) and (is_generic_initial_title(title) or title:match("^Extension: ") ~= nil) then
-        if w.floating == true then
+    -- Anchored in-app menus/bubbles (e.g. Chromium/Brave's 3-bar menu): float in place without
+    -- centering or resizing so Hyprland's dwindle layout never tiles them oversized on the side.
+    if not from_title_event and is_chromium_browser_class(cls) and (is_generic_initial_title(title) or title:match("^Extension: ") ~= nil) then
+        if is_floating then
             auto_floated_menus[addr] = true
         elseif has_existing_pid_window(w) then
             auto_floated_menus[addr] = true
@@ -439,6 +578,7 @@ hl.on("window.destroy", function(w)
     if addr then
         handled_popups[addr] = nil
         auto_floated_menus[addr] = nil
+        browser_tile_watch[addr] = nil
     end
 end)
 

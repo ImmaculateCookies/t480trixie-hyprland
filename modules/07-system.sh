@@ -55,6 +55,14 @@ if [ -t 0 ] && [ -x "$HOME/.local/bin/apply-greeter" ] && [ -f "$C/greetd/greete
             "$1"
     }
 
+    env_norm() {
+        grep -vx 'start-hyprland-quiet' "$1" 2>/dev/null || true
+    }
+
+    toml_norm() {
+        sed -E 's/^([[:space:]]*user[[:space:]]*=[[:space:]]*)"(_greetd|greeter)"/\1"__GREETD_USER__"/' "$1" 2>/dev/null || true
+    }
+
     if ! command -v cage >/dev/null 2>&1 \
         || [ ! -x /etc/greetd/t480-greeter ] || [ ! -f /etc/greetd/greeter.css ] \
         || [ ! -f /etc/greetd/gtkgreet.css ] || [ ! -x /etc/greetd/launch-greeter ] \
@@ -62,15 +70,22 @@ if [ -t 0 ] && [ -x "$HOME/.local/bin/apply-greeter" ] && [ -f "$C/greetd/greete
         || [ "$current_greeter_style" != "$expected_greeter_style" ] \
         || ! cmp -s "$C/greetd/t480-greeter" /etc/greetd/t480-greeter \
         || ! cmp -s "$C/greetd/greeter.css" /etc/greetd/greeter.css \
-        || ! cmp -s "$C/greetd/environments" /etc/greetd/environments \
+        || ! cmp -s <(env_norm "$C/greetd/environments") <(env_norm /etc/greetd/environments) \
         || ! cmp -s "$C/greetd/launch-greeter" /etc/greetd/launch-greeter \
         || ! cmp -s "$C/greetd/launch-cage" /etc/greetd/launch-cage \
-        || ! cmp -s "$C/greetd/config.toml" /etc/greetd/config.toml \
+        || ! cmp -s <(toml_norm "$C/greetd/config.toml") <(toml_norm /etc/greetd/config.toml) \
         || ! cmp -s <(gtkgreet_norm "$C/greetd/gtkgreet.css") <(gtkgreet_norm /etc/greetd/gtkgreet.css); then
         printf "Install/update Catppuccin Mocha boot login screen (cage + t480-greeter) into /etc/greetd? [Y/n] "
         read -r ans || true
         case "${ans:-Y}" in
-            [Yy]*|"") "$HOME/.local/bin/apply-greeter" || echo "Skipped /etc/greetd setup; run ~/.local/bin/apply-greeter anytime." ;;
+            [Yy]*|"")
+                if MENU_STYLE="$expected_greeter_style" "$HOME/.local/bin/apply-greeter"; then
+                    mkdir -p "$C/sysmenu"
+                    printf '%s\n' "$expected_greeter_style" > "$C/sysmenu/style"
+                else
+                    echo "Skipped /etc/greetd setup; run ~/.local/bin/apply-greeter anytime."
+                fi
+                ;;
             *) echo "Skipped /etc/greetd setup; run ~/.local/bin/apply-greeter anytime." ;;
         esac
     fi

@@ -18,7 +18,7 @@ A plain-language reference explaining **every component** in this codebase, what
 | Menu Control | Controller, systemd watchdog & client shims | `bin/sysmenu`, `config/systemd/user/sysmenu.service`, `bin/{clipboard,power-menu,keybinds,alttab,screenshot}` |
 | Status Bar | Floating Waybar + `...` expandable tray drawer | `config/waybar/{rounded,flush}/*`, `config/waybar/tray-popup.css`, `bin/tray-drawer-toggle` |
 | Alerts & Media | Notifications, volume/brightness OSD, battery, recording | `config/mako/config`, `bin/{osd,battery-notify,rec-toggle}` |
-| Term & Fallback | Translucent terminal & optional dmenu fallback | `config/kitty/kitty.conf`, `config/fuzzel/fuzzel.ini` |
+| Term & Files | Translucent terminal, Thunar Open Terminal Here & dmenu fallback | `config/kitty/kitty.conf`, `config/Thunar/uca.xml`, `config/xfce4/helpers.rc`, `config/fuzzel/fuzzel.ini` |
 | Boot & Login | Plymouth Takkun splash & unified Mocha login card | `bin/apply-bootsplash`, `bin/apply-greeter`, `config/greetd/*` |
 | Security | Inbound (`ufw`/`gufw`) & outbound (`OpenSnitch`) firewalls | `bin/apply-firewall` |
 | Look & Apps | GTK/Qt theming & AppImage desktop sync | `config/{gtk,qt5ct,qt6ct}/*`, `bin/{apply-theme,sync-appimages}` |
@@ -31,7 +31,7 @@ A plain-language reference explaining **every component** in this codebase, what
 - **What it does:** Replaces the older single-file `rice-setup-custom.sh` script. Instead of keeping thousands of lines of embedded config heredocs inside one script, each config and binary lives as a real file in `config/` or `bin/` and is installed section by section.
 - **How it works:**
   1. `install.sh` parses flags (`--only`, `--skip`, `--select`, `--list`, `--remote`, `--repo`, `--branch`, `--subdir`), detects whether it is running inside a local clone (`RICE_LOCAL_DIR`) or remotely from GitHub (`Fenringo/t480trixie-hyprland`, branch `development`), and prompts only when needed (`WAYBAR_STYLE`, `WAYBAR_BORDER`, `MENU_STYLE`).
-  2. `lib/common.sh` provides `fetch_repo_file`, `install_cfg`, `install_bin`, `run_component` (for single-component installs like `sysmenu`, `mako`, `kitty`, `fuzzel`, `gtk`, `qt`, `bootsplash`, `firewall`, `sync-appimages`), and automatic timestamped `.bak-<epoch>` backups before replacing any existing file.
+  2. `lib/common.sh` provides `fetch_repo_file`, `install_cfg`, `install_bin`, `run_component` (for single-component installs like `sysmenu`, `mako`, `kitty`, `thunar`, `fuzzel`, `gtk`, `qt`, `bootsplash`, `firewall`, `sync-appimages`), and automatic timestamped `.bak-<epoch>` backups before replacing any existing file.
   3. Each `modules/0N-*.sh` script installs only its own configs/scripts and hot-reloads that subsystem if Hyprland is currently running.
 - **How to change/debug:** Run `bash install.sh --select` for an interactive picker, `bash install.sh --only <section_or_component>` (for example `waybar,sysmenu` or `mako`), or `bash install.sh --skip greeter,system` to skip root/boot steps.
 
@@ -106,11 +106,12 @@ A plain-language reference explaining **every component** in this codebase, what
 
 ---
 
-## 7. Terminal (`kitty`) & Optional Fallback Picker (`fuzzel`)
+## 7. Terminal (`kitty`), Thunar Custom Actions & Fallback Picker (`fuzzel`)
 
-- **Files:** `config/kitty/kitty.conf`, `config/fuzzel/fuzzel.ini`
+- **Files:** `config/kitty/kitty.conf`, `config/Thunar/uca.xml`, `config/xfce4/helpers.rc`, `config/fuzzel/fuzzel.ini`
 - **What it does:**
   - **`kitty`:** Configured with `JetBrains Mono` (`11.5pt`), `background_opacity 0.92`, zero close confirmation, and full Catppuccin Mocha 16-color palette.
+  - **Thunar (`uca.xml` + `helpers.rc`):** Adds the **Open Terminal Here** context-menu action on folders and directory backgrounds (`kitty --directory` with `$HOME` fallback when `%f` is absent) and registers `TerminalEmulator=kitty` (`TerminalEmulatorDismissed=true`) for XFCE/`exo-open` helpers.
   - **`fuzzel`:** Styled in Catppuccin Mocha and kept purely as an optional emergency dmenu fallback (`bin/clipboard` only invokes `cliphist list | fuzzel --dmenu` if `sysmenu-daemon` fails to start). All 7 main desktop menus—including `Super + V` clipboard history—run natively inside `sysmenu-daemon`.
 
 ---
@@ -137,5 +138,5 @@ A plain-language reference explaining **every component** in this codebase, what
 
 - **Files:** `config/gtk/{settings.ini,gtk-3.0.css,gtk-4.0.css}`, `config/qt5ct/*`, `config/qt6ct/*`, `bin/apply-theme`, `bin/sync-appimages`
 - **What each does:**
-  - **`apply-theme` & `config/{gtk,qt5ct,qt6ct}`:** Enforces `Adwaita-dark`, `Papirus-Dark` icons, and `Adwaita` 24px cursor across GTK3, GTK4, `gsettings`, Qt5 (`qt5ct` for OpenSnitch), and Qt6 (`qt6ct`), configures Chromium-family browsers (`brave-browser`, `chromium`, `google-chrome`, `vivaldi`, `microsoft-edge`, `opera`) with native Wayland + `--disable-features=WaylandPerSurfaceScale` (via `*-flags.conf`, `~/.local/share/applications/*.desktop` overrides, and `~/.local/bin` wrappers) so Brave's 3-bar popup menu scales proportionally at `1.25x` instead of double-scaling or overflowing over the window, and installs minimal Catppuccin Mocha `gtk.css` rules into `~/.config/gtk-3.0/` and `~/.config/gtk-4.0/` so interactive context menus, popovers, dropdowns, tooltips, `Thunar` (location/address bar, legible `#3c3857` selections, translucent mauve drag rubberband), GTK3/GTK4 file choosers (single-weight `Save` button with `text-shadow: none`), checks/switches/tabs, and `AdwDialog`/dialogs use `#181825`/`#1e1e2e` solid surfaces, crisp `#313244` borders, and `#cba6f7` mauve accents instead of stock gray Adwaita.
+  - **`apply-theme` & `config/{gtk,qt5ct,qt6ct}`:** Enforces `Adwaita-dark`, `Papirus-Dark` icons, and `Adwaita` 24px cursor across GTK3, GTK4, `gsettings`, Qt5 (`qt5ct` for OpenSnitch), and Qt6 (`qt6ct`), configures Chromium-family browsers (`brave-browser`, `chromium`, `google-chrome`, `vivaldi`, `microsoft-edge`, `opera`) with native Wayland + `--disable-features=WaylandPerSurfaceScale` (via `*-flags.conf`, `~/.local/share/applications/*.desktop` overrides, and `~/.local/bin` wrappers, skipping redundant rewrites and `update-desktop-database` when unchanged), and installs minimal Catppuccin Mocha `gtk.css` rules into `~/.config/gtk-3.0/` and `~/.config/gtk-4.0/` so context menus, popovers, dropdowns, tooltips, `Thunar` (location/address bar, legible `#3c3857` selections, translucent mauve drag rubberband), GTK3/GTK4 file choosers (`#181825` directory-card `pathbar`/`#pathbarbox`, borderless `#11111b` filename input, dimmed lower-value button/selection hover highlights), checks/switches/tabs, and dialogs use `#181825`/`#1e1e2e` surfaces and `#cba6f7` accents instead of stock gray Adwaita.
   - **`sync-appimages` (`bin/sync-appimages`):** Watches `~/Applications/*.appimage`, verifies ELF and Type 2 AppImage magic bytes, extracts `.desktop` metadata and `.DirIcon` SVG/PNG assets, writes entries under `~/.local/share/applications/`, removes stale entries for deleted files, updates the desktop database, and sends a `notify-send` alert so AppImages appear in `Super + D`.

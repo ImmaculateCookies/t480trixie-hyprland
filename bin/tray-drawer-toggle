@@ -34,7 +34,7 @@ wait_sig_caught() {
 popup_pids() {
     local pid
     for pid in $(pgrep -u "$ME" -x waybar 2>/dev/null || true); do
-        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'tray-popup\.jsonc'; then
+        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep 'tray-popup\.jsonc' >/dev/null; then
             printf '%s\n' "$pid"
         fi
     done
@@ -53,7 +53,7 @@ ensure_popup() {
         rtmin_sig="$(kill -l RTMIN 2>/dev/null || echo 34)"
         rtmin9_sig=$((rtmin_sig + 9))
         for _ in $(seq 1 40); do
-            pid="$(popup_pids | head -n1)"
+            pid="$(popup_pids | head -n1 || true)"
             [ -n "$pid" ] && break
             sleep 0.025
         done
@@ -87,6 +87,7 @@ send_backdrop() {
     if [ "$cmd" = "show" ] && [ -x "$SYSMENU" ]; then
         nohup setsid "$SYSMENU" start >/dev/null 2>&1 </dev/null &
     fi
+    return 0
 }
 
 is_open() {

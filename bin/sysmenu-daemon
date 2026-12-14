@@ -939,6 +939,7 @@ def main():
                     "exec_base_low": exec_base.lower(),
                     "id_low": app_id.removesuffix(".desktop").lower(),
                     "extra_low": f"{generic} {comment} {keywords} {exec_base} {app_id}".lower(),
+                    "search_blob": f"{name} {generic} {comment} {keywords} {exec_base} {app_id}".lower(),
                     "terminal": terminal,
                     "gicon": info.get_icon(),
                     "info": info,
@@ -1626,7 +1627,7 @@ def main():
                 return 2
             if app["exec_base_low"].startswith(raw_q) or app["id_low"].startswith(raw_q):
                 return 3
-            blob = f"{name} {app['extra_low']}"
+            blob = app["search_blob"]
             if all(t in blob for t in tokens):
                 return 4 if all(t in name for t in tokens) else 5
             pos = 0
@@ -1770,6 +1771,7 @@ def main():
         def __init__(self, coord):
             self.entries = []
             self.filtered = []
+            self._row_pool = {}
             self._last_hist_sig = None
             self._populated_all = False
             self._init_search_card(
@@ -1807,6 +1809,59 @@ def main():
             except (subprocess.SubprocessError, OSError) as exc:
                 print(f"sysmenu-daemon: cliphist list failed: {exc}", file=sys.stderr, flush=True)
             self.entries = entries
+            if self._row_pool:
+                live_keys = {(e["raw"], e["is_bin"]) for e in entries}
+                stale = [k for k in self._row_pool if k not in live_keys]
+                for k in stale:
+                    del self._row_pool[k]
+
+        def _get_or_make_row(self, item):
+            key = (item["raw"], item["is_bin"])
+            row = self._row_pool.get(key)
+            if row is not None:
+                row.remove_css_class("selected")
+                return row
+
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.add_css_class("sm-row")
+
+            icons = ("image-x-generic-symbolic", "insert-image-symbolic") if item["is_bin"] else ("edit-paste-symbolic", "edit-copy-symbolic")
+            icon_w = make_symbolic_icon(self.coord.icon_theme, icons, "*" if item["is_bin"] else "-", 16)
+            icon_w.add_css_class("clip-icon")
+            icon_w.set_valign(Gtk.Align.CENTER)
+            row.append(icon_w)
+
+            text_lbl = Gtk.Label(label=item["preview"])
+            text_lbl.add_css_class("sm-row-title")
+            text_lbl.set_xalign(0)
+            text_lbl.set_hexpand(True)
+            text_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            text_lbl.set_single_line_mode(True)
+            row.append(text_lbl)
+
+            del_btn = Gtk.Button()
+            del_btn.add_css_class("clip-del")
+            del_btn.set_focusable(False)
+            del_btn.set_valign(Gtk.Align.CENTER)
+            del_btn.set_tooltip_text("Remove entry")
+            del_btn.set_child(make_symbolic_icon(self.coord.icon_theme, ("user-trash-symbolic", "edit-delete-symbolic", "window-close-symbolic"), "×", 14))
+            del_btn.connect("clicked", lambda _b, r=row: self.coord.safe_call(self.name, self._delete_idx, getattr(r, "_sm_idx", -1)))
+            row.append(del_btn)
+
+            click = Gtk.GestureClick()
+            click.set_button(1)
+
+            def _on_row_click(_g, _n, x, y, btn=del_btn, r=row):
+                picked = r.pick(x, y, Gtk.PickFlags.DEFAULT)
+                if picked is not None and (picked is btn or picked.is_ancestor(btn)):
+                    return
+                self.coord.safe_call(self.name, self._pick_idx, getattr(r, "_sm_idx", -1))
+
+            click.connect("pressed", _on_row_click)
+            row.add_controller(click)
+
+            self._row_pool[key] = row
+            return row
 
         def _rebuild_list(self, keep_idx=None):
             raw_q = self.entry.get_text().strip().lower()
@@ -1841,47 +1896,10 @@ def main():
                 return
 
             for i, item in enumerate(self.filtered):
-                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-                row.add_css_class("sm-row")
+                row = self._get_or_make_row(item)
                 row._sm_idx = i
                 if self.idx is not None and i == self.idx:
                     row.add_css_class("selected")
-
-                icons = ("image-x-generic-symbolic", "insert-image-symbolic") if item["is_bin"] else ("edit-paste-symbolic", "edit-copy-symbolic")
-                icon_w = make_symbolic_icon(self.coord.icon_theme, icons, "*" if item["is_bin"] else "-", 16)
-                icon_w.add_css_class("clip-icon")
-                icon_w.set_valign(Gtk.Align.CENTER)
-                row.append(icon_w)
-
-                text_lbl = Gtk.Label(label=item["preview"])
-                text_lbl.add_css_class("sm-row-title")
-                text_lbl.set_xalign(0)
-                text_lbl.set_hexpand(True)
-                text_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-                text_lbl.set_single_line_mode(True)
-                row.append(text_lbl)
-
-                del_btn = Gtk.Button()
-                del_btn.add_css_class("clip-del")
-                del_btn.set_focusable(False)
-                del_btn.set_valign(Gtk.Align.CENTER)
-                del_btn.set_tooltip_text("Remove entry")
-                del_btn.set_child(make_symbolic_icon(self.coord.icon_theme, ("user-trash-symbolic", "edit-delete-symbolic", "window-close-symbolic"), "×", 14))
-                del_btn.connect("clicked", lambda _b, ix=i: self.coord.safe_call(self.name, self._delete_idx, ix))
-                row.append(del_btn)
-
-                click = Gtk.GestureClick()
-                click.set_button(1)
-
-                def _on_row_click(_g, _n, x, y, ix=i, btn=del_btn, r=row):
-                    picked = r.pick(x, y, Gtk.PickFlags.DEFAULT)
-                    if picked is not None and (picked is btn or picked.is_ancestor(btn)):
-                        return
-                    self.coord.safe_call(self.name, self._pick_idx, ix)
-
-                click.connect("pressed", _on_row_click)
-                row.add_controller(click)
-
                 self.list_box.append(row)
                 self.rows.append(row)
 
@@ -1948,6 +1966,7 @@ def main():
             except (subprocess.SubprocessError, OSError) as exc:
                 print(f"sysmenu-daemon: cliphist delete failed: {exc}", file=sys.stderr, flush=True)
             self.entries = [e for e in self.entries if e["raw"] != item["raw"]]
+            self._row_pool.pop((item["raw"], item["is_bin"]), None)
             self._last_hist_sig = tuple(e["raw"] for e in self.entries)
             self._rebuild_list(keep_idx=idx)
 
@@ -1957,6 +1976,7 @@ def main():
             except (subprocess.SubprocessError, OSError) as exc:
                 print(f"sysmenu-daemon: cliphist wipe failed: {exc}", file=sys.stderr, flush=True)
             self.entries = []
+            self._row_pool.clear()
             self._last_hist_sig = ()
             self._rebuild_list()
 
