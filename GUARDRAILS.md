@@ -165,6 +165,21 @@ Add an entry whenever a subtle bug or regression happens so future sessions can 
 - **What happened / avoided:** In GTK3/GTK4 `Save File` dialogs under `Adwaita-dark`, three CSS pitfalls interact: (1) `GtkFileChooserWidget` wraps its breadcrumb `pathbar` inside `#pathbarbox` (`(1, 0, 1)`) and applies `.linked` onto `pathbar` (`(0, 1, 1)`/`(0, 2, 1)`), which both outrank `filechooser > box` `(0, 0, 2)` and `filechooser pathbar button` `(0, 0, 3)`; (2) `GtkFileChooserDialog` places `Cancel`/`Save` inside `dialog headerbar`/`.dialog-action-box` outside `filechooser`, so `dialog button:hover` must dim alongside `filechooser button:hover`; and (3) a global `entry:focus` rule or Adwaita `.linked > entry:focus` `(0, 2, 2)` re-adds borders/inset shadows onto `filechooser entry` unless overridden with explicit `border-width: 0; border-image: none; box-shadow: none; outline-width: 0;` at equal or higher specificity, while `filechooser popover scrolledwindow` must reset `filechooser scrolledwindow` borders.
 - **Rule added:** Style `filechooser #pathbarbox`, `filechooser pathbar.linked > button`, `filechooser .linked > entry`, and `dialog filechooser entry` explicitly; dim button/selected-row hover states (`#cba6f7` -> `#a682df`, `#262838` -> `#1e1f2d`, `#2a2c3d` -> `#222333`) rather than brightening them; reset `filechooser popover scrolledwindow`; and keep Thunar's `uca.xml` command safe with a `$HOME` fallback when `%f` is empty or non-local.
 
+### 2026-12-14 — Alert-Word Title Prefixes Floated Ordinary Windows
+- **What happened:** `Error log.txt - Mousepad`, `Warning Shot (2018).mkv - mpv`, and `Replace battery.jpg` were floated and centered.
+- **Root cause:** `is_dynamic_popup_title()` accepted any title *starting* with an alert word such as `Error`, `Warning`, or `Replace`.
+- **Rule added:** Match alert words only as the whole title; rely on `modal`, dialog classes, and static rules for longer dialog titles.
+
+### 2026-12-14 — Label Fill Over Accent Buttons, Frame Override & Stale Portal CSS
+- **What happened:** Hovering `Save` showed a bright rectangle behind its text, the file chooser sidebar was boxed in, and CSS updates did not reach already-running portal dialogs.
+- **Root cause:** `button.suggested-action label` (and `destructive-action`) set its own background; `filechooser scrolledwindow` borders overrode the sidebar rules; GTK reads `gtk.css` only at startup.
+- **Rule added:** Set only text color on button labels; keep file chooser frames borderless; `try-restart xdg-desktop-portal-gtk` after installing GTK CSS. File dialogs are sized `720x480` by rules placed after the generic popup rules.
+
+### 2026-12-14 — Verified the Wrong File Dialog Layout
+- **What happened:** The `Name` field kept its border on real hardware although the test render had none.
+- **Root cause:** Real dialogs use a header bar, where the entry is outside the `filechooser` node; only the bottom-button layout was rendered.
+- **Rule added:** Render both `use_header_bar=0` and `=1` when changing file chooser CSS.
+
 <!--
 Template for future sessions:
 ### YYYY-MM-DD — Short Description of Mistake

@@ -6,6 +6,39 @@ A structured log of what was added, changed, removed, and fixed across the **Thi
 
 ---
 
+## [2026-12-14] — GTK Stylesheet Cleanup (no visual change)
+
+### Changed
+- **`config/gtk/gtk-3.0.css`, `gtk-4.0.css`:** Overridden declarations removed and later add-on blocks folded into their original rules where the cascade is unaffected.
+
+---
+
+## [2026-12-14] — Boot Splash Loader Position
+
+### Changed
+- **`bin/apply-bootsplash`:** With a logo shown, the loader (ring, dots, or bar) and LUKS prompt sit 75% down the screen instead of just under the logo. The ring is about 35% larger.
+
+---
+
+## [2026-12-14] — Compact, Flat File Dialogs
+
+### Changed
+- **`config/hypr/hyprland.lua`:** File open/save dialogs now open centered at `720x480`.
+- **`config/gtk/gtk-3.0.css`, `gtk-4.0.css`:** Darker accent hover/pressed shades; flat GTK3 folder bar and name row; no boxed frames.
+
+### Fixed
+- Border around the `Name` field in header-bar file dialogs.
+- Bright rectangle behind `Save` text on hover; GTK CSS updates not reaching a running file chooser portal.
+
+---
+
+## [2026-12-14] — Popup Catcher False Positives
+
+### Fixed
+- **`config/hypr/hyprland.lua`:** Alert words (`Error`, `Warning`, `Replace`, etc.) now count as a dialog only when they are the whole window title, so ordinary windows whose titles start with them stay tiled.
+
+---
+
 ## [2026-12-13] — Flat Repo/Zip Root, Thunar GTK3 Polish, Save Button Shadow & Brave Menu Scaling
 
 ### Changed
