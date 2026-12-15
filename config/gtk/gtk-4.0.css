@@ -1,81 +1,55 @@
 /* Catppuccin Mocha interactive popups, dialogs, popovers, and accents for GTK 4 (solid + crisp border) */
 
-/* Palette (Catppuccin Mocha + local shades): change a colour here, once */
-@define-color ctp_mauve #cba6f7;
-@define-color ctp_mauve_hover #8c69c5;
-@define-color ctp_mauve_press #735aa3;
-@define-color ctp_red #f38ba8;
-@define-color ctp_red_hover #d97290;
-@define-color ctp_red_press #bf5b79;
-@define-color ctp_green #a6e3a1;
-@define-color ctp_yellow #f9e2af;
-@define-color ctp_crust #11111b;
-@define-color ctp_mantle #181825;
-@define-color ctp_base #1e1e2e;
-@define-color ctp_surface0 #313244;
-@define-color ctp_surface1 #45475a;
-@define-color ctp_subtext0 #a6adc8;
-@define-color ctp_text #cdd6f4;
-@define-color ctp_button #262838;
-@define-color ctp_button_hover #1e1f2d;
-@define-color ctp_row_hover #222333;
-@define-color ctp_row_active #2a2c3d;
-@define-color ctp_path_hover #232434;
-@define-color ctp_path_press #202230;
-@define-color ctp_file_selected #2d2942;
-@define-color ctp_file_selected_hover #252236;
-@define-color ctp_text_selected #322d4a;
-
 /* Names GTK and apps look up */
-@define-color accent_color @ctp_mauve;
-@define-color accent_bg_color @ctp_mauve;
-@define-color accent_fg_color @ctp_crust;
-@define-color destructive_color @ctp_red;
-@define-color destructive_bg_color @ctp_red;
-@define-color destructive_fg_color @ctp_crust;
-@define-color success_color @ctp_green;
-@define-color success_bg_color @ctp_green;
-@define-color success_fg_color @ctp_crust;
-@define-color warning_color @ctp_yellow;
-@define-color warning_bg_color @ctp_yellow;
-@define-color warning_fg_color @ctp_crust;
-@define-color error_color @ctp_red;
-@define-color error_bg_color @ctp_red;
-@define-color error_fg_color @ctp_crust;
-@define-color window_bg_color @ctp_base;
-@define-color window_fg_color @ctp_text;
-@define-color view_bg_color @ctp_mantle;
-@define-color view_fg_color @ctp_text;
-@define-color headerbar_bg_color @ctp_mantle;
-@define-color headerbar_fg_color @ctp_text;
-@define-color headerbar_border_color @ctp_surface0;
-@define-color headerbar_backdrop_color @ctp_mantle;
+@define-color accent_color #cba6f7;
+@define-color accent_bg_color #cba6f7;
+@define-color accent_fg_color #11111b;
+@define-color destructive_color #f38ba8;
+@define-color destructive_bg_color #f38ba8;
+@define-color destructive_fg_color #11111b;
+@define-color success_color #a6e3a1;
+@define-color success_bg_color #a6e3a1;
+@define-color success_fg_color #11111b;
+@define-color warning_color #f9e2af;
+@define-color warning_bg_color #f9e2af;
+@define-color warning_fg_color #11111b;
+@define-color error_color #f38ba8;
+@define-color error_bg_color #f38ba8;
+@define-color error_fg_color #11111b;
+@define-color window_bg_color #1e1e2e;
+@define-color window_fg_color #cdd6f4;
+@define-color view_bg_color #181825;
+@define-color view_fg_color #cdd6f4;
+@define-color headerbar_bg_color #181825;
+@define-color headerbar_fg_color #cdd6f4;
+@define-color headerbar_border_color #313244;
+@define-color headerbar_backdrop_color #181825;
 @define-color headerbar_shade_color rgba(17, 17, 27, 0.45);
-@define-color card_bg_color @ctp_mantle;
-@define-color card_fg_color @ctp_text;
+@define-color card_bg_color #181825;
+@define-color card_fg_color #cdd6f4;
 @define-color card_shade_color rgba(17, 17, 27, 0.36);
-@define-color dialog_bg_color @ctp_base;
-@define-color dialog_fg_color @ctp_text;
-@define-color popover_bg_color @ctp_mantle;
-@define-color popover_fg_color @ctp_text;
+@define-color dialog_bg_color #1e1e2e;
+@define-color dialog_fg_color #cdd6f4;
+@define-color popover_bg_color #181825;
+@define-color popover_fg_color #cdd6f4;
 @define-color popover_shade_color rgba(17, 17, 27, 0.45);
-@define-color sidebar_bg_color @ctp_mantle;
-@define-color sidebar_fg_color @ctp_text;
-@define-color sidebar_backdrop_color @ctp_mantle;
-@define-color sidebar_border_color @ctp_surface0;
+@define-color sidebar_bg_color #181825;
+@define-color sidebar_fg_color #cdd6f4;
+@define-color sidebar_backdrop_color #181825;
+@define-color sidebar_border_color #313244;
 
 /* Popovers and context menus */
 popover > contents {
-  background-color: @ctp_mantle;
-  color: @ctp_text;
-  border: 1px solid @ctp_surface0;
+  background-color: #181825;
+  color: #cdd6f4;
+  border: 1px solid #313244;
   border-radius: 10px;
   box-shadow: none;
 }
 
 popover > arrow {
-  background-color: @ctp_mantle;
-  border: 1px solid @ctp_surface0;
+  background-color: #181825;
+  border: 1px solid #313244;
 }
 
 popover.menu modelbutton:hover,
@@ -84,13 +58,13 @@ popover listview row:hover,
 popover listview row:selected,
 dropdown popover listview row:hover,
 dropdown popover listview row:selected {
-  background-color: @ctp_surface0;
-  color: @ctp_mauve;
+  background-color: #313244;
+  color: #cba6f7;
   border-radius: 6px;
 }
 
 popover separator {
-  background-color: @ctp_surface0;
+  background-color: #313244;
   min-height: 1px;
   margin: 4px 6px;
 }
@@ -101,17 +75,17 @@ window.dialog checkbutton check:checked,
 window.dialog radiobutton radio:checked,
 window.messagedialog checkbutton check:checked,
 window.messagedialog radiobutton radio:checked {
-  background-color: @ctp_mauve;
-  border-color: @ctp_mauve;
-  color: @ctp_crust;
+  background-color: #cba6f7;
+  border-color: #cba6f7;
+  color: #11111b;
 }
 
 /* Tooltips */
 tooltip,
 tooltip.background {
-  background-color: @ctp_crust;
-  color: @ctp_text;
-  border: 1px solid @ctp_surface0;
+  background-color: #11111b;
+  color: #cdd6f4;
+  border: 1px solid #313244;
   border-radius: 8px;
   box-shadow: none;
 }
@@ -121,14 +95,14 @@ window.dialog,
 window.messagedialog,
 widget.dialog-floating > box,
 filechooser {
-  background-color: @ctp_base;
-  color: @ctp_text;
+  background-color: #1e1e2e;
+  color: #cdd6f4;
 }
 
 widget.dialog-floating {
-  background-color: @ctp_base;
-  color: @ctp_text;
-  border: 1px solid @ctp_surface0;
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+  border: 1px solid #313244;
   border-radius: 12px;
   box-shadow: none;
 }
@@ -136,37 +110,37 @@ widget.dialog-floating {
 window.dialog > headerbar,
 window.messagedialog > headerbar,
 filechooser headerbar {
-  background-color: @ctp_mantle;
-  color: @ctp_text;
-  border-bottom: 1px solid @ctp_surface0;
+  background-color: #181825;
+  color: #cdd6f4;
+  border-bottom: 1px solid #313244;
   box-shadow: none;
 }
 
 filechooser placessidebar,
 filechooser actionbar {
-  background-color: @ctp_mantle;
-  color: @ctp_text;
-  border-color: @ctp_surface0;
+  background-color: #181825;
+  color: #cdd6f4;
+  border-color: #313244;
 }
 
 filechooser placessidebar row:hover {
-  background-color: @ctp_row_hover;
-  color: @ctp_text;
+  background-color: #222333;
+  color: #cdd6f4;
 }
 
 filechooser placessidebar row:selected {
-  background-color: @ctp_row_active;
-  color: @ctp_mauve;
+  background-color: #2a2c3d;
+  color: #cba6f7;
 }
 
 filechooser placessidebar row:selected:hover {
-  background-color: @ctp_row_hover;
-  color: @ctp_mauve;
+  background-color: #222333;
+  color: #cba6f7;
 }
 
 filechooser #pathbarbox {
-  background-color: @ctp_base;
-  border-bottom: 1px solid @ctp_surface0;
+  background-color: #1e1e2e;
+  border-bottom: 1px solid #313244;
   padding: 6px 8px;
 }
 
@@ -174,8 +148,8 @@ filechooser pathbar,
 filechooser pathbar.linked,
 filechooser .path-bar,
 filechooser .linked.path-bar {
-  background-color: @ctp_mantle;
-  border: 1px solid @ctp_surface0;
+  background-color: #181825;
+  border: 1px solid #313244;
   border-radius: 8px;
   padding: 2px;
   box-shadow: none;
@@ -188,7 +162,7 @@ filechooser .path-bar button,
 filechooser .linked.path-bar > button,
 filechooser .linked.path-bar button {
   background-color: transparent;
-  color: @ctp_subtext0;
+  color: #a6adc8;
   border: none;
   border-radius: 6px;
   box-shadow: none;
@@ -201,9 +175,9 @@ filechooser pathbar.linked > button:hover,
 filechooser .path-bar button:hover,
 filechooser .linked.path-bar > button:hover,
 filechooser .linked.path-bar button:hover {
-  background-color: @ctp_path_hover;
+  background-color: #232434;
   border: none;
-  color: @ctp_text;
+  color: #cdd6f4;
 }
 
 filechooser pathbar > button:checked,
@@ -212,9 +186,9 @@ filechooser pathbar.linked > button:checked,
 filechooser .path-bar button:checked,
 filechooser .linked.path-bar > button:checked,
 filechooser .linked.path-bar button:checked {
-  background-color: @ctp_row_active;
+  background-color: #2a2c3d;
   border: none;
-  color: @ctp_mauve;
+  color: #cba6f7;
   font-weight: 600;
 }
 
@@ -224,42 +198,42 @@ filechooser pathbar.linked > button:checked:hover,
 filechooser .path-bar button:checked:hover,
 filechooser .linked.path-bar > button:checked:hover,
 filechooser .linked.path-bar button:checked:hover {
-  background-color: @ctp_path_press;
+  background-color: #202230;
   border: none;
-  color: @ctp_mauve;
+  color: #cba6f7;
 }
 
 filechooser columnview,
 filechooser gridview {
-  background-color: @ctp_base;
-  color: @ctp_text;
+  background-color: #1e1e2e;
+  color: #cdd6f4;
 }
 
 filechooser columnview row:selected,
 filechooser gridview child:selected {
-  background-color: @ctp_file_selected;
-  color: @ctp_text;
+  background-color: #2d2942;
+  color: #cdd6f4;
 }
 
 filechooser columnview row:selected:hover,
 filechooser gridview child:selected:hover {
-  background-color: @ctp_file_selected_hover;
-  color: @ctp_text;
+  background-color: #252236;
+  color: #cdd6f4;
 }
 
 window.dialog entry,
 window.messagedialog entry,
 widget.dialog-floating entry {
-  background-color: @ctp_mantle;
-  color: @ctp_text;
-  border: 1px solid @ctp_surface1;
+  background-color: #181825;
+  color: #cdd6f4;
+  border: 1px solid #45475a;
   border-radius: 8px;
 }
 
 window.dialog entry:focus-within,
 window.messagedialog entry:focus-within,
 widget.dialog-floating entry:focus-within {
-  border-color: @ctp_mauve;
+  border-color: #cba6f7;
 }
 
 filechooser entry,
@@ -270,9 +244,9 @@ filechooser entry:disabled,
 filechooser .linked > entry,
 filechooser .linked > entry:focus-within,
 filechooser entry > text {
-  background-color: @ctp_crust;
-  color: @ctp_text;
-  caret-color: @ctp_mauve;
+  background-color: #11111b;
+  color: #cdd6f4;
+  caret-color: #cba6f7;
   border: none;
   border-width: 0;
   border-style: none;
@@ -286,17 +260,17 @@ filechooser entry > text {
 
 filechooser entry selection,
 filechooser entry > text selection {
-  background-color: @ctp_text_selected;
-  color: @ctp_text;
+  background-color: #322d4a;
+  color: #cdd6f4;
 }
 
 window.dialog button,
 window.messagedialog button,
 widget.dialog-floating button,
 filechooser button {
-  background-color: @ctp_button;
-  color: @ctp_text;
-  border: 1px solid @ctp_surface0;
+  background-color: #262838;
+  color: #cdd6f4;
+  border: 1px solid #313244;
   border-radius: 8px;
   text-shadow: none;
 }
@@ -306,27 +280,27 @@ window.messagedialog button:hover,
 widget.dialog-floating button:hover,
 filechooser button:hover,
 filechooser button:focus-visible {
-  background-color: @ctp_button_hover;
-  border-color: @ctp_surface1;
-  color: @ctp_text;
+  background-color: #1e1f2d;
+  border-color: #45475a;
+  color: #cdd6f4;
 }
 
 window.dialog button:active,
 window.messagedialog button:active,
 widget.dialog-floating button:active,
 filechooser button:active {
-  background-color: @ctp_mantle;
-  border-color: @ctp_surface1;
-  color: @ctp_text;
+  background-color: #181825;
+  border-color: #45475a;
+  color: #cdd6f4;
 }
 
 window.dialog button.suggested-action,
 window.messagedialog button.suggested-action,
 widget.dialog-floating button.suggested-action,
 filechooser button.suggested-action {
-  background-color: @ctp_mauve;
-  color: @ctp_crust;
-  border-color: @ctp_mauve;
+  background-color: #cba6f7;
+  color: #11111b;
+  border-color: #cba6f7;
   font-weight: 600;
   text-shadow: none;
 }
@@ -335,27 +309,27 @@ window.dialog button.suggested-action:hover,
 window.messagedialog button.suggested-action:hover,
 widget.dialog-floating button.suggested-action:hover,
 filechooser button.suggested-action:hover {
-  background-color: @ctp_mauve_hover;
-  border-color: @ctp_mauve_hover;
-  color: @ctp_crust;
+  background-color: #8c69c5;
+  border-color: #8c69c5;
+  color: #11111b;
 }
 
 window.dialog button.suggested-action:active,
 window.messagedialog button.suggested-action:active,
 widget.dialog-floating button.suggested-action:active,
 filechooser button.suggested-action:active {
-  background-color: @ctp_mauve_press;
-  border-color: @ctp_mauve_press;
-  color: @ctp_crust;
+  background-color: #735aa3;
+  border-color: #735aa3;
+  color: #11111b;
 }
 
 window.dialog button.destructive-action,
 window.messagedialog button.destructive-action,
 widget.dialog-floating button.destructive-action,
 filechooser button.destructive-action {
-  background-color: @ctp_red;
-  color: @ctp_crust;
-  border-color: @ctp_red;
+  background-color: #f38ba8;
+  color: #11111b;
+  border-color: #f38ba8;
   font-weight: 600;
   text-shadow: none;
 }
@@ -364,16 +338,16 @@ window.dialog button.destructive-action:hover,
 window.messagedialog button.destructive-action:hover,
 widget.dialog-floating button.destructive-action:hover,
 filechooser button.destructive-action:hover {
-  background-color: @ctp_red_hover;
-  border-color: @ctp_red_hover;
-  color: @ctp_crust;
+  background-color: #d97290;
+  border-color: #d97290;
+  color: #11111b;
 }
 
 window.dialog button.destructive-action:active,
 window.messagedialog button.destructive-action:active,
 widget.dialog-floating button.destructive-action:active,
 filechooser button.destructive-action:active {
-  background-color: @ctp_red_press;
-  border-color: @ctp_red_press;
-  color: @ctp_crust;
+  background-color: #bf5b79;
+  border-color: #bf5b79;
+  color: #11111b;
 }
