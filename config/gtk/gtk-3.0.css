@@ -1,25 +1,57 @@
 /* Catppuccin Mocha interactive popups, dialogs, menus, Thunar, and accents for GTK 3 (minimal + crisp) */
 
-@define-color theme_fg_color #cdd6f4;
-@define-color theme_text_color #cdd6f4;
-@define-color theme_bg_color #1e1e2e;
-@define-color theme_base_color #181825;
-@define-color theme_selected_bg_color #3c3857;
-@define-color theme_selected_fg_color #cdd6f4;
-@define-color unfocused_selected_bg_color #313244;
-@define-color unfocused_selected_fg_color #cdd6f4;
-@define-color insensitive_bg_color #181825;
-@define-color insensitive_fg_color #6c7086;
-@define-color insensitive_base_color #181825;
-@define-color theme_unfocused_fg_color #a6adc8;
-@define-color theme_unfocused_text_color #a6adc8;
-@define-color theme_unfocused_bg_color #1e1e2e;
-@define-color theme_unfocused_base_color #181825;
-@define-color borders #313244;
-@define-color unfocused_borders #313244;
-@define-color warning_color #f9e2af;
-@define-color error_color #f38ba8;
-@define-color success_color #a6e3a1;
+/* Palette (Catppuccin Mocha + local shades): change a colour here, once */
+@define-color ctp_mauve #cba6f7;
+@define-color ctp_mauve_hover #8c69c5;
+@define-color ctp_mauve_press #735aa3;
+@define-color ctp_red #f38ba8;
+@define-color ctp_red_hover #d97290;
+@define-color ctp_red_press #bf5b79;
+@define-color ctp_green #a6e3a1;
+@define-color ctp_yellow #f9e2af;
+@define-color ctp_crust #11111b;
+@define-color ctp_mantle #181825;
+@define-color ctp_base #1e1e2e;
+@define-color ctp_surface0 #313244;
+@define-color ctp_surface1 #45475a;
+@define-color ctp_surface2 #585b70;
+@define-color ctp_overlay0 #6c7086;
+@define-color ctp_subtext0 #a6adc8;
+@define-color ctp_subtext1 #bac2de;
+@define-color ctp_text #cdd6f4;
+@define-color ctp_button #262838;
+@define-color ctp_button_hover #1e1f2d;
+@define-color ctp_row_hover #222333;
+@define-color ctp_row_active #2a2c3d;
+@define-color ctp_path_hover #232434;
+@define-color ctp_path_press #202230;
+@define-color ctp_selection #3c3857;
+@define-color ctp_file_selected #2d2942;
+@define-color ctp_file_selected_hover #252236;
+@define-color ctp_file_selected_unfocused #252436;
+@define-color ctp_text_selected #322d4a;
+
+/* Names GTK and apps look up */
+@define-color theme_fg_color @ctp_text;
+@define-color theme_text_color @ctp_text;
+@define-color theme_bg_color @ctp_base;
+@define-color theme_base_color @ctp_mantle;
+@define-color theme_selected_bg_color @ctp_selection;
+@define-color theme_selected_fg_color @ctp_text;
+@define-color unfocused_selected_bg_color @ctp_surface0;
+@define-color unfocused_selected_fg_color @ctp_text;
+@define-color insensitive_bg_color @ctp_mantle;
+@define-color insensitive_fg_color @ctp_overlay0;
+@define-color insensitive_base_color @ctp_mantle;
+@define-color theme_unfocused_fg_color @ctp_subtext0;
+@define-color theme_unfocused_text_color @ctp_subtext0;
+@define-color theme_unfocused_bg_color @ctp_base;
+@define-color theme_unfocused_base_color @ctp_mantle;
+@define-color borders @ctp_surface0;
+@define-color unfocused_borders @ctp_surface0;
+@define-color warning_color @ctp_yellow;
+@define-color error_color @ctp_red;
+@define-color success_color @ctp_green;
 
 /* Strip Adwaita-dark legacy text/icon shadows so accent buttons (e.g. Save) stay single-weight crisp */
 button,
@@ -38,9 +70,9 @@ headerbar label,
 menu,
 .menu,
 .context-menu {
-  background-color: #181825;
-  color: #cdd6f4;
-  border: 1px solid #313244;
+  background-color: @ctp_mantle;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface0;
   border-radius: 10px;
   padding: 4px;
   box-shadow: none;
@@ -51,25 +83,25 @@ menu menuitem,
 .context-menu menuitem {
   border-radius: 6px;
   padding: 5px 10px;
-  color: #cdd6f4;
+  color: @ctp_text;
 }
 
 menu menuitem:hover,
 .menu menuitem:hover,
 .context-menu menuitem:hover {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
 }
 
 menu menuitem:disabled,
 .menu menuitem:disabled {
-  color: #6c7086;
+  color: @ctp_overlay0;
 }
 
 menu separator,
 .menu separator,
 popover separator {
-  background-color: #313244;
+  background-color: @ctp_surface0;
   min-height: 1px;
   margin: 4px 6px;
 }
@@ -83,9 +115,9 @@ dialog radiobutton radio:checked,
 messagedialog checkbutton check:checked,
 messagedialog radiobutton radio:checked,
 window.thunar checkbutton check:checked {
-  background-color: #cba6f7;
-  border-color: #cba6f7;
-  color: #11111b;
+  background-color: @ctp_mauve;
+  border-color: @ctp_mauve;
+  color: @ctp_crust;
 }
 
 /* Popovers and dropdowns */
@@ -93,9 +125,9 @@ popover,
 popover.background,
 .popover,
 combobox window menu {
-  background-color: #181825;
-  color: #cdd6f4;
-  border: 1px solid #313244;
+  background-color: @ctp_mantle;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface0;
   border-radius: 10px;
   padding: 6px;
   box-shadow: none;
@@ -104,29 +136,29 @@ combobox window menu {
 popover.menu,
 popover.menu modelbutton {
   border-radius: 6px;
-  color: #cdd6f4;
+  color: @ctp_text;
 }
 
 popover.menu modelbutton:hover,
 popover list row:hover,
 popover list row:selected {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
 }
 
 popover entry {
-  background-color: #11111b;
+  background-color: @ctp_crust;
   background-image: none;
-  color: #cdd6f4;
-  border: 1px solid #45475a;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface1;
   border-radius: 8px;
 }
 
 popover button {
-  background-color: #313244;
+  background-color: @ctp_surface0;
   background-image: none;
-  color: #cdd6f4;
-  border: 1px solid #45475a;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface1;
   border-radius: 8px;
   box-shadow: none;
   text-shadow: none;
@@ -134,16 +166,16 @@ popover button {
 }
 
 popover button:hover {
-  background-color: #45475a;
-  border-color: #cba6f7;
+  background-color: @ctp_surface1;
+  border-color: @ctp_mauve;
 }
 
 /* Tooltips */
 tooltip,
 tooltip.background {
-  background-color: #11111b;
-  color: #cdd6f4;
-  border: 1px solid #313244;
+  background-color: @ctp_crust;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface0;
   border-radius: 8px;
   box-shadow: none;
 }
@@ -151,10 +183,9 @@ tooltip.background {
 /* Interactive dialogs, file choosers, and message prompts */
 dialog,
 messagedialog,
-window.dialog,
-filechooser {
-  background-color: #1e1e2e;
-  color: #cdd6f4;
+window.dialog {
+  background-color: @ctp_base;
+  color: @ctp_text;
 }
 
 dialog headerbar,
@@ -162,26 +193,26 @@ messagedialog headerbar,
 window.dialog headerbar,
 dialog .titlebar,
 messagedialog .titlebar {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #cdd6f4;
-  border-bottom: 1px solid #313244;
+  color: @ctp_text;
+  border-bottom: 1px solid @ctp_surface0;
   box-shadow: none;
 }
 
 dialog .dialog-action-box,
 messagedialog .dialog-action-area {
-  background-color: #181825;
-  border-top: 1px solid #313244;
+  background-color: @ctp_mantle;
+  border-top: 1px solid @ctp_surface0;
   padding: 8px 12px;
 }
 
 dialog button,
 messagedialog button {
-  background-color: #262838;
+  background-color: @ctp_button;
   background-image: none;
-  color: #cdd6f4;
-  border: 1px solid #313244;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface0;
   border-radius: 8px;
   box-shadow: none;
   text-shadow: none;
@@ -192,34 +223,40 @@ dialog button:hover,
 messagedialog button:hover,
 dialog button:focus,
 messagedialog button:focus {
-  background-color: #1e1f2d;
-  border-color: #45475a;
-  color: #cdd6f4;
+  background-color: @ctp_button_hover;
+  border-color: @ctp_surface1;
+  color: @ctp_text;
 }
 
 dialog button:active,
 messagedialog button:active {
-  background-color: #181825;
-  border-color: #45475a;
-  color: #cdd6f4;
+  background-color: @ctp_mantle;
+  border-color: @ctp_surface1;
+  color: @ctp_text;
 }
 
 button.suggested-action,
-button.suggested-action label,
 dialog button.suggested-action,
-dialog button.suggested-action label,
 messagedialog button.suggested-action,
-messagedialog button.suggested-action label,
-filechooser button.suggested-action,
-filechooser button.suggested-action label {
-  background-color: #cba6f7;
+filechooser button.suggested-action {
+  background-color: @ctp_mauve;
   background-image: none;
-  color: #11111b;
-  border-color: #cba6f7;
+  color: @ctp_crust;
+  border-color: @ctp_mauve;
   font-weight: 600;
   text-shadow: none;
   -gtk-icon-shadow: none;
   box-shadow: none;
+}
+
+button.suggested-action label,
+dialog button.suggested-action label,
+messagedialog button.suggested-action label,
+filechooser button.suggested-action label {
+  background-color: transparent;
+  background-image: none;
+  color: @ctp_crust;
+  text-shadow: none;
 }
 
 button.suggested-action:hover,
@@ -230,9 +267,9 @@ messagedialog button.suggested-action:hover,
 messagedialog button.suggested-action:focus,
 filechooser button.suggested-action:hover,
 filechooser button.suggested-action:focus {
-  background-color: #a682df;
-  border-color: #a682df;
-  color: #11111b;
+  background-color: @ctp_mauve_hover;
+  border-color: @ctp_mauve_hover;
+  color: @ctp_crust;
   text-shadow: none;
   box-shadow: none;
 }
@@ -241,9 +278,9 @@ button.suggested-action:active,
 dialog button.suggested-action:active,
 messagedialog button.suggested-action:active,
 filechooser button.suggested-action:active {
-  background-color: #8c69c5;
-  border-color: #8c69c5;
-  color: #11111b;
+  background-color: @ctp_mauve_press;
+  border-color: @ctp_mauve_press;
+  color: @ctp_crust;
   text-shadow: none;
   box-shadow: none;
 }
@@ -251,37 +288,43 @@ filechooser button.suggested-action:active {
 button.suggested-action:disabled,
 dialog button.suggested-action:disabled,
 filechooser button.suggested-action:disabled {
-  background-color: #45475a;
-  border-color: #45475a;
-  color: #a6adc8;
+  background-color: @ctp_surface1;
+  border-color: @ctp_surface1;
+  color: @ctp_subtext0;
   text-shadow: none;
 }
 
 button.destructive-action,
-button.destructive-action label,
 dialog button.destructive-action,
-dialog button.destructive-action label,
 messagedialog button.destructive-action,
-messagedialog button.destructive-action label,
-filechooser button.destructive-action,
-filechooser button.destructive-action label {
-  background-color: #f38ba8;
+filechooser button.destructive-action {
+  background-color: @ctp_red;
   background-image: none;
-  color: #11111b;
-  border-color: #f38ba8;
+  color: @ctp_crust;
+  border-color: @ctp_red;
   font-weight: 600;
   text-shadow: none;
   -gtk-icon-shadow: none;
   box-shadow: none;
 }
 
+button.destructive-action label,
+dialog button.destructive-action label,
+messagedialog button.destructive-action label,
+filechooser button.destructive-action label {
+  background-color: transparent;
+  background-image: none;
+  color: @ctp_crust;
+  text-shadow: none;
+}
+
 button.destructive-action:hover,
 dialog button.destructive-action:hover,
 messagedialog button.destructive-action:hover,
 filechooser button.destructive-action:hover {
-  background-color: #d97290;
-  border-color: #d97290;
-  color: #11111b;
+  background-color: @ctp_red_hover;
+  border-color: @ctp_red_hover;
+  color: @ctp_crust;
   text-shadow: none;
   box-shadow: none;
 }
@@ -290,37 +333,37 @@ button.destructive-action:active,
 dialog button.destructive-action:active,
 messagedialog button.destructive-action:active,
 filechooser button.destructive-action:active {
-  background-color: #bf5b79;
-  border-color: #bf5b79;
-  color: #11111b;
+  background-color: @ctp_red_press;
+  border-color: @ctp_red_press;
+  color: @ctp_crust;
   text-shadow: none;
   box-shadow: none;
 }
 
 dialog notebook header,
 messagedialog notebook header {
-  background-color: #181825;
-  border-bottom: 1px solid #313244;
+  background-color: @ctp_mantle;
+  border-bottom: 1px solid @ctp_surface0;
 }
 
 dialog notebook tab:checked,
 messagedialog notebook tab:checked {
-  color: #cba6f7;
-  border-bottom: 2px solid #cba6f7;
+  color: @ctp_mauve;
+  border-bottom: 2px solid @ctp_mauve;
 }
 
 dialog switch:checked,
 popover switch:checked,
 window.thunar switch:checked {
-  background-color: #cba6f7;
-  border-color: #cba6f7;
+  background-color: @ctp_mauve;
+  border-color: @ctp_mauve;
 }
 
 dialog progressbar progress,
 dialog scale highlight,
 dialog levelbar block.filled {
-  background-color: #cba6f7;
-  border-color: #cba6f7;
+  background-color: @ctp_mauve;
+  border-color: @ctp_mauve;
 }
 
 /* File chooser interior (Save File / Open File across Brave, Firefox, portals, and apps) */
@@ -330,41 +373,43 @@ filechooser paned,
 filechooser paned > box,
 filechooser stack,
 filechooser viewport,
-filechooser #pathbarbox,
 filechooser #browse_header_box,
 filechooser #save_widgets_box {
-  background-color: #1e1e2e;
+  background-color: @ctp_base;
   background-image: none;
-  color: #cdd6f4;
+  color: @ctp_text;
   box-shadow: none;
 }
 
 filechooser #pathbarbox {
-  border-bottom: 1px solid #313244;
+  color: @ctp_text;
   padding: 6px 8px;
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }
 
 filechooser headerbar,
 filechooser .titlebar {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #cdd6f4;
-  border-bottom: 1px solid #313244;
+  color: @ctp_text;
+  border-bottom: 1px solid @ctp_surface0;
   box-shadow: none;
 }
 
 filechooser .dialog-action-box {
-  background-color: #181825;
-  border-top: 1px solid #313244;
+  background-color: @ctp_mantle;
+  border-top: 1px solid @ctp_surface0;
   padding: 8px 12px;
 }
 
 filechooser button,
 filechooser combobox button {
-  background-color: #262838;
+  background-color: @ctp_button;
   background-image: none;
-  color: #cdd6f4;
-  border: 1px solid #313244;
+  color: @ctp_text;
+  border: 1px solid @ctp_surface0;
   border-radius: 8px;
   box-shadow: none;
   text-shadow: none;
@@ -375,33 +420,41 @@ filechooser button:hover,
 filechooser button:focus,
 filechooser combobox button:hover,
 filechooser combobox button:focus {
-  background-color: #1e1f2d;
-  border-color: #45475a;
-  color: #cdd6f4;
+  background-color: @ctp_button_hover;
+  border-color: @ctp_surface1;
+  color: @ctp_text;
 }
 
 filechooser button:active,
 filechooser combobox button:active {
-  background-color: #181825;
-  border-color: #45475a;
-  color: #cdd6f4;
+  background-color: @ctp_mantle;
+  border-color: @ctp_surface1;
+  color: @ctp_text;
 }
 
 filechooser placessidebar,
-filechooser placessidebar scrolledwindow,
-filechooser placessidebar viewport,
-filechooser placessidebar list,
 filechooser .sidebar {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #cdd6f4;
+  color: @ctp_text;
   border: none;
   border-radius: 0;
+  border-right: 1px solid @ctp_surface0;
 }
 
-filechooser placessidebar,
-filechooser .sidebar {
-  border-right: 1px solid #313244;
+filechooser placessidebar scrolledwindow {
+  background-color: @ctp_mantle;
+  background-image: none;
+  color: @ctp_text;
+}
+
+filechooser placessidebar viewport,
+filechooser placessidebar list {
+  background-color: @ctp_mantle;
+  background-image: none;
+  color: @ctp_text;
+  border: none;
+  border-radius: 0;
 }
 
 filechooser placessidebar row {
@@ -411,29 +464,27 @@ filechooser placessidebar row {
 }
 
 filechooser placessidebar row:hover {
-  background-color: #222333;
-  color: #cdd6f4;
+  background-color: @ctp_row_hover;
+  color: @ctp_text;
 }
 
 filechooser placessidebar row:selected,
 filechooser placessidebar row:selected:focus {
-  background-color: #2a2c3d;
-  color: #cba6f7;
+  background-color: @ctp_row_active;
+  color: @ctp_mauve;
 }
 
 filechooser placessidebar row:selected:hover {
-  background-color: #222333;
-  color: #cba6f7;
+  background-color: @ctp_row_hover;
+  color: @ctp_mauve;
 }
 
 filechooser scrolledwindow,
 filechooser frame,
 filechooser .frame,
 filechooser frame > border {
-  background-color: #1e1e2e;
+  background-color: @ctp_base;
   background-image: none;
-  border: 1px solid #313244;
-  border-radius: 8px;
   box-shadow: none;
 }
 
@@ -446,9 +497,9 @@ filechooser popover viewport {
 
 filechooser treeview.view,
 filechooser iconview.view {
-  background-color: #1e1e2e;
+  background-color: @ctp_base;
   background-image: none;
-  color: #cdd6f4;
+  color: @ctp_text;
   outline-style: none;
   outline-width: 0;
   outline-color: transparent;
@@ -458,29 +509,29 @@ filechooser treeview.view:selected,
 filechooser treeview.view:selected:focus,
 filechooser iconview.view:selected,
 filechooser iconview.view:selected:focus {
-  background-color: #2d2942;
-  color: #cdd6f4;
+  background-color: @ctp_file_selected;
+  color: @ctp_text;
 }
 
 filechooser treeview.view:selected:hover,
 filechooser iconview.view:selected:hover {
-  background-color: #252236;
-  color: #cdd6f4;
+  background-color: @ctp_file_selected_hover;
+  color: @ctp_text;
 }
 
 filechooser treeview.view:selected:backdrop,
 filechooser iconview.view:selected:backdrop {
-  background-color: #252436;
-  color: #bac2de;
+  background-color: @ctp_file_selected_unfocused;
+  color: @ctp_subtext1;
 }
 
 filechooser treeview.view header button {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   border: none;
-  border-right: 1px solid #313244;
-  border-bottom: 1px solid #313244;
+  border-right: 1px solid @ctp_surface0;
+  border-bottom: 1px solid @ctp_surface0;
   border-radius: 0;
   box-shadow: none;
   text-shadow: none;
@@ -495,9 +546,9 @@ filechooser widget.path-bar,
 filechooser .linked.path-bar,
 filechooser #pathbarbox pathbar,
 filechooser #pathbarbox .path-bar {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  border: 1px solid #313244;
+  border: 1px solid @ctp_surface0;
   border-radius: 8px;
   padding: 2px;
   box-shadow: none;
@@ -516,7 +567,7 @@ filechooser .linked.path-bar > button,
 filechooser .linked.path-bar button {
   background-color: transparent;
   background-image: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   border: none;
   border-image: none;
   border-radius: 6px;
@@ -535,10 +586,10 @@ filechooser .path-bar button:hover,
 filechooser .path-bar.linked > button:hover,
 filechooser .linked.path-bar > button:hover,
 filechooser .linked.path-bar button:hover {
-  background-color: #232434;
+  background-color: @ctp_path_hover;
   background-image: none;
   border: none;
-  color: #cdd6f4;
+  color: @ctp_text;
 }
 
 filechooser pathbar > button:checked,
@@ -549,10 +600,10 @@ filechooser .path-bar button:checked,
 filechooser .path-bar.linked > button:checked,
 filechooser .linked.path-bar > button:checked,
 filechooser .linked.path-bar button:checked {
-  background-color: #2a2c3d;
+  background-color: @ctp_row_active;
   background-image: none;
   border: none;
-  color: #cba6f7;
+  color: @ctp_mauve;
   font-weight: 600;
 }
 
@@ -564,38 +615,37 @@ filechooser .path-bar button:checked:hover,
 filechooser .path-bar.linked > button:checked:hover,
 filechooser .linked.path-bar > button:checked:hover,
 filechooser .linked.path-bar button:checked:hover {
-  background-color: #202230;
+  background-color: @ctp_path_press;
   background-image: none;
   border: none;
-  color: #cba6f7;
+  color: @ctp_mauve;
 }
 
 filechooser pathbar > button:disabled,
 filechooser pathbar button.slider-button:disabled {
   background-color: transparent;
-  color: #585b70;
+  color: @ctp_surface2;
 }
 
 filechooser actionbar,
-filechooser actionbar > revealer > box,
-filechooser .search-bar {
-  background-color: #181825;
+filechooser actionbar > revealer > box {
+  background-color: @ctp_mantle;
   background-image: none;
-  border-top: 1px solid #313244;
+  border-top: 1px solid @ctp_surface0;
   box-shadow: none;
 }
 
 filechooser paned > separator {
-  background-color: #313244;
+  background-color: @ctp_surface0;
 }
 
 dialog entry,
 messagedialog entry {
-  background-color: #11111b;
+  background-color: @ctp_crust;
   background-image: none;
-  color: #cdd6f4;
-  caret-color: #cba6f7;
-  border: 1px solid #45475a;
+  color: @ctp_text;
+  caret-color: @ctp_mauve;
+  border: 1px solid @ctp_surface1;
   border-radius: 8px;
   box-shadow: none;
 }
@@ -610,18 +660,16 @@ filechooser .linked > entry,
 filechooser .linked > entry:focus,
 dialog filechooser entry,
 dialog filechooser entry:focus {
-  background-color: #11111b;
+  background-color: @ctp_crust;
   background-image: none;
-  color: #cdd6f4;
-  caret-color: #cba6f7;
-  border: none;
+  color: @ctp_text;
+  caret-color: @ctp_mauve;
   border-width: 0;
   border-style: none;
   border-color: transparent;
   border-image: none;
   border-radius: 8px;
   box-shadow: none;
-  outline: none;
   outline-style: none;
   outline-width: 0;
   outline-color: transparent;
@@ -630,59 +678,80 @@ dialog filechooser entry:focus {
 
 filechooser entry selection,
 filechooser entry selection:focus {
-  background-color: #322d4a;
-  color: #cdd6f4;
+  background-color: @ctp_text_selected;
+  color: @ctp_text;
 }
 
 /* Thunar file manager (minimal Catppuccin Mocha system styling) */
 window.thunar,
 window.thunar paned,
 window.thunar scrolledwindow {
-  background-color: #1e1e2e;
-  color: #cdd6f4;
+  background-color: @ctp_base;
+  color: @ctp_text;
 }
 
 window.thunar paned > separator {
-  background-color: #313244;
+  background-color: @ctp_surface0;
   min-width: 1px;
   min-height: 1px;
 }
 
 window.thunar menubar,
-window.thunar toolbar,
-window.thunar toolbar#location-toolbar,
-window.thunar .location-bar,
 window.thunar headerbar,
-window.thunar statusbar,
 window.thunar infobar,
 window.thunar .search-bar {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #cdd6f4;
-  border-color: #313244;
+  color: @ctp_text;
+  border-color: @ctp_surface0;
+  box-shadow: none;
+}
+
+window.thunar toolbar,
+window.thunar .location-bar {
+  background-color: @ctp_mantle;
+  background-image: none;
+  color: @ctp_text;
+  border-color: @ctp_surface0;
+  box-shadow: none;
+  padding: 3px 6px;
+}
+
+window.thunar toolbar#location-toolbar {
+  background-color: @ctp_mantle;
+  background-image: none;
+  color: @ctp_text;
+  border-color: @ctp_surface0;
+  box-shadow: none;
+  border-bottom: 1px solid @ctp_surface0;
+  padding: 3px 6px;
+}
+
+window.thunar statusbar {
+  background-color: @ctp_mantle;
+  background-image: none;
+  border-color: @ctp_surface0;
   box-shadow: none;
 }
 
 window.thunar menubar {
-  border-bottom: 1px solid #313244;
+  border-bottom: 1px solid @ctp_surface0;
 }
 
 window.thunar menubar > menuitem {
-  color: #bac2de;
+  color: @ctp_subtext1;
   padding: 4px 8px;
 }
 
 window.thunar menubar > menuitem:hover {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
 }
 
 /* Location / Address Bar + Toolbar Buttons */
 window.thunar toolbar,
-window.thunar toolbar#location-toolbar,
 window.thunar .location-bar {
-  border-bottom: 1px solid #313244;
-  padding: 3px 6px;
+  border-bottom: 1px solid @ctp_surface0;
 }
 
 window.thunar toolbar button,
@@ -690,7 +759,7 @@ window.thunar toolbar#location-toolbar button,
 window.thunar .location-bar button {
   background-color: transparent;
   background-image: none;
-  color: #bac2de;
+  color: @ctp_subtext1;
   border: 1px solid transparent;
   border-radius: 6px;
   box-shadow: none;
@@ -701,20 +770,20 @@ window.thunar .location-bar button {
 window.thunar toolbar button:hover,
 window.thunar toolbar#location-toolbar button:hover,
 window.thunar .location-bar button:hover {
-  background-color: #313244;
-  color: #cdd6f4;
-  border-color: #45475a;
+  background-color: @ctp_surface0;
+  color: @ctp_text;
+  border-color: @ctp_surface1;
 }
 
 window.thunar toolbar button:checked,
 window.thunar toolbar#location-toolbar button:checked {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
 }
 
 window.thunar toolbar button:disabled,
 window.thunar toolbar#location-toolbar button:disabled {
-  color: #585b70;
+  color: @ctp_surface2;
 }
 
 /* Address entry (Ctrl+L / text location bar) & inline entries */
@@ -722,11 +791,11 @@ window.thunar entry,
 window.thunar toolbar entry,
 window.thunar toolbar#location-toolbar entry,
 window.thunar .location-bar entry {
-  background-color: #11111b;
+  background-color: @ctp_crust;
   background-image: none;
-  color: #cdd6f4;
-  caret-color: #cba6f7;
-  border: 1px solid #313244;
+  color: @ctp_text;
+  caret-color: @ctp_mauve;
+  border: 1px solid @ctp_surface0;
   border-radius: 6px;
   box-shadow: none;
   padding: 3px 8px;
@@ -736,7 +805,7 @@ window.thunar entry:focus,
 window.thunar toolbar entry:focus,
 window.thunar toolbar#location-toolbar entry:focus,
 window.thunar .location-bar entry:focus {
-  border-color: #cba6f7;
+  border-color: @ctp_mauve;
   box-shadow: none;
 }
 
@@ -744,9 +813,9 @@ window.thunar .location-bar entry:focus {
 window.thunar .path-bar,
 window.thunar widget.path-bar,
 window.thunar toolbar#location-toolbar widget.linked.path-bar {
-  background-color: #11111b;
+  background-color: @ctp_crust;
   background-image: none;
-  border: 1px solid #313244;
+  border: 1px solid @ctp_surface0;
   border-radius: 6px;
   padding: 1px;
   box-shadow: none;
@@ -757,7 +826,7 @@ window.thunar toolbar#location-toolbar button.path-bar-button,
 window.thunar toolbar#location-toolbar widget.linked.path-bar button.path-bar-button {
   background-color: transparent;
   background-image: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   border: none;
   border-radius: 5px;
   box-shadow: none;
@@ -766,15 +835,15 @@ window.thunar toolbar#location-toolbar widget.linked.path-bar button.path-bar-bu
 
 window.thunar .path-bar button:hover,
 window.thunar toolbar#location-toolbar button.path-bar-button:hover {
-  background-color: #313244;
-  color: #cdd6f4;
+  background-color: @ctp_surface0;
+  color: @ctp_text;
 }
 
 window.thunar .path-bar button:checked,
 window.thunar toolbar#location-toolbar button.path-bar-button:checked,
 window.thunar toolbar#location-toolbar widget.linked.path-bar button.toggle.path-bar-button:checked {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
   font-weight: 600;
 }
 
@@ -782,9 +851,9 @@ window.thunar toolbar#location-toolbar widget.linked.path-bar button.toggle.path
 window.thunar placessidebar,
 window.thunar placessidebar list,
 window.thunar .sidebar {
-  background-color: #181825;
-  color: #cdd6f4;
-  border-right: 1px solid #313244;
+  background-color: @ctp_mantle;
+  color: @ctp_text;
+  border-right: 1px solid @ctp_surface0;
 }
 
 window.thunar placessidebar row {
@@ -794,61 +863,61 @@ window.thunar placessidebar row {
 
 window.thunar placessidebar row:hover {
   background-color: rgba(49, 50, 68, 0.55);
-  color: #cdd6f4;
+  color: @ctp_text;
 }
 
 window.thunar placessidebar row:selected,
 window.thunar placessidebar row:selected:focus {
-  background-color: #313244;
-  color: #cba6f7;
+  background-color: @ctp_surface0;
+  color: @ctp_mauve;
 }
 
 window.thunar placessidebar row button.sidebar-button {
   background-color: transparent;
   border: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   box-shadow: none;
 }
 
 window.thunar placessidebar row button.sidebar-button:hover {
-  background-color: #45475a;
-  color: #cdd6f4;
+  background-color: @ctp_surface1;
+  color: @ctp_text;
 }
 
 /* Folder Tabs (minimal) */
 window.thunar notebook > header {
-  background-color: #181825;
-  border-bottom: 1px solid #313244;
+  background-color: @ctp_mantle;
+  border-bottom: 1px solid @ctp_surface0;
   box-shadow: none;
 }
 
 window.thunar notebook > header tabs > tab {
   background-color: transparent;
   background-image: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   border: none;
   padding: 4px 10px;
 }
 
 window.thunar notebook > header tabs > tab:hover {
-  color: #cdd6f4;
+  color: @ctp_text;
 }
 
 window.thunar notebook > header tabs > tab:checked {
-  background-color: #1e1e2e;
-  color: #cba6f7;
-  border-bottom: 2px solid #cba6f7;
+  background-color: @ctp_base;
+  color: @ctp_mauve;
+  border-bottom: 2px solid @ctp_mauve;
 }
 
 window.thunar notebook > header tabs > tab button {
   background-color: transparent;
   border: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   box-shadow: none;
 }
 
 window.thunar notebook > header tabs > tab button:hover {
-  color: #f38ba8;
+  color: @ctp_red;
 }
 
 /* Main View, List Column Headers & Statusbar */
@@ -859,9 +928,9 @@ window.thunar treeview.view,
 window.thunar treeview.view:focus,
 window.thunar iconview.view,
 window.thunar iconview.view:focus {
-  background-color: #1e1e2e;
+  background-color: @ctp_base;
   background-image: none;
-  color: #cdd6f4;
+  color: @ctp_text;
   outline-style: none;
   outline-width: 0;
   outline-color: transparent;
@@ -881,25 +950,25 @@ window.thunar iconview.view.cell:focus {
 }
 
 window.thunar treeview.view header button {
-  background-color: #181825;
+  background-color: @ctp_mantle;
   background-image: none;
-  color: #a6adc8;
+  color: @ctp_subtext0;
   border: none;
-  border-right: 1px solid #313244;
-  border-bottom: 1px solid #313244;
+  border-right: 1px solid @ctp_surface0;
+  border-bottom: 1px solid @ctp_surface0;
   box-shadow: none;
   text-shadow: none;
   padding: 4px 8px;
 }
 
 window.thunar treeview.view header button:hover {
-  background-color: #313244;
-  color: #cdd6f4;
+  background-color: @ctp_surface0;
+  color: @ctp_text;
 }
 
 window.thunar statusbar {
-  border-top: 1px solid #313244;
-  color: #a6adc8;
+  border-top: 1px solid @ctp_surface0;
+  color: @ctp_subtext0;
   padding: 2px 8px;
 }
 
@@ -912,7 +981,7 @@ filechooser scrollbar {
 
 window.thunar scrollbar slider,
 filechooser scrollbar slider {
-  background-color: #45475a;
+  background-color: @ctp_surface1;
   border-radius: 999px;
   min-width: 6px;
   min-height: 6px;
@@ -920,12 +989,12 @@ filechooser scrollbar slider {
 
 window.thunar scrollbar slider:hover,
 filechooser scrollbar slider:hover {
-  background-color: #585b70;
+  background-color: @ctp_surface2;
 }
 
 window.thunar scrollbar slider:active,
 filechooser scrollbar slider:active {
-  background-color: #cba6f7;
+  background-color: @ctp_mauve;
 }
 
 /* High-contrast Catppuccin Mocha selections (never washes out/hides text) */
@@ -948,8 +1017,8 @@ entry selection,
 entry selection:focus,
 textview text selection,
 label selection {
-  background-color: #3c3857;
-  color: #cdd6f4;
+  background-color: @ctp_selection;
+  color: @ctp_text;
   outline-style: none;
   outline-width: 0;
   outline-color: transparent;
@@ -961,8 +1030,8 @@ window.thunar iconview.view:selected:backdrop,
 .view:selected:backdrop,
 treeview.view:selected:backdrop,
 iconview.view:selected:backdrop {
-  background-color: #313244;
-  color: #bac2de;
+  background-color: @ctp_surface0;
+  color: @ctp_subtext1;
 }
 
 /* Mouse drag multi-select rubberband:
@@ -1013,7 +1082,7 @@ window.thunar treeview.view.rubberband:focus {
   background-color: rgba(203, 166, 247, 0.22);
   background-image: none;
   background-clip: padding-box;
-  border: 1px solid #cba6f7;
+  border: 1px solid @ctp_mauve;
   border-radius: 0px;
   border-image: none;
   box-shadow: none;
@@ -1025,6 +1094,41 @@ window.thunar treeview.view.rubberband:focus {
 }
 
 entry:focus {
-  border-color: #cba6f7;
-  box-shadow: inset 0 0 0 1px #cba6f7;
+  border-color: @ctp_mauve;
+  box-shadow: inset 0 0 0 1px @ctp_mauve;
+}
+
+/* Flat file dialog: one Mantle surface for the name row and folder bar, no divider lines */
+filechooser #pathbarbox {
+  background-color: @ctp_mantle;
+}
+
+filechooser #pathbarbox stack,
+filechooser #pathbarbox stack > box,
+filechooser .search-bar {
+  background-color: @ctp_mantle;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* No boxed frames around the sidebar and file list; a single divider separates them */
+filechooser scrolledwindow,
+filechooser frame,
+filechooser .frame,
+filechooser frame > border,
+filechooser placessidebar scrolledwindow {
+  border: none;
+  border-radius: 0;
+}
+
+/* Header-bar file dialogs put the Name field outside the filechooser node, so match it via the header bar */
+dialog headerbar entry,
+dialog headerbar entry:hover,
+dialog headerbar entry:focus,
+dialog headerbar entry:backdrop {
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  outline: none;
 }

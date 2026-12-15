@@ -376,10 +376,10 @@ else:
 render_luks_assets()
 
 if style == "ring":
-    size = 44
+    size = 60
     c = (size - 1) * 0.5
-    rad = 15.5
-    half_w = 1.65
+    rad = 21.0
+    half_w = 2.2
     arc_len = math.radians(108.0)
     for f in range(36):
         head = (f / 36.0) * math.tau - math.pi * 0.5
@@ -758,7 +758,8 @@ if (show_logo == 1) {
     logo_top = cy - (lh + 64) / 2;
     logo_spr = Sprite(logo_img);
     logo_spr.SetPosition(cx - lw / 2, logo_top, 10);
-    spin_cy = logo_top + lh + 46;
+    # loader sits in the lower middle (75% down), apart from the logo; LUKS box follows it
+    spin_cy = wy + Math.Int(sh * 0.75);
 }
 
 # Smooth fade transition:
