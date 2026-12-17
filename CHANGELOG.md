@@ -6,6 +6,13 @@ A structured log of what was added, changed, removed, and fixed across the **Thi
 
 ---
 
+## [2026-12-15] — Confirmation Pop-up Styling
+
+### Changed
+- **`config/gtk/gtk-3.0.css`:** Message dialogs (such as Thunar's delete confirmation) use one flat surface, spaced buttons, and a mauve focus edge instead of the dotted ring.
+
+---
+
 ## [2026-12-14] — GTK Stylesheet Cleanup (no visual change)
 
 ### Changed
