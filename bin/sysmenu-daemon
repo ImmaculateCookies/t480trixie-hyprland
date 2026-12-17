@@ -487,18 +487,10 @@ entry.sm-search > placeholder {
   box-shadow: none;
 }
 scrolledwindow.sm-scroll,
-scrolledwindow.sm-scroll > viewport,
-scrolledwindow.sm-scroll scrollbar {
+scrolledwindow.sm-scroll > viewport {
   background-color: transparent;
   border: none;
 }
-scrolledwindow.sm-scroll scrollbar slider {
-  background-color: rgba(108, 112, 134, 0.45);
-  border-radius: 99px;
-  min-width: 5px;
-  min-height: 24px;
-}
-scrolledwindow.sm-scroll scrollbar slider:hover { background-color: #cba6f7; }
 box.sm-row {
   padding: 7px 10px;
   border-radius: 8px;
@@ -805,6 +797,82 @@ box.alttab-card {
 """
 
 
+# --- EdgeFadeBox: rows leaving the list at the top/bottom blur and fade out instead of being cut off ---
+FADE_ZONE = 40.0   # px of list height over which content blurs and fades near a clipped edge
+FADE_BLUR = 5.0    # blur radius at the strongest point of the zone
+
+def make_edge_fade_class(Gtk, Gdk, Gsk, Graphene):
+    """Returns EdgeFadeBox, or None when this GTK cannot mask/blur (needs GTK >= 4.10)."""
+    if not (hasattr(Gtk.Snapshot, "push_mask") and hasattr(Gtk.Snapshot, "push_blur")):
+        return None
+
+    def stop(offset, alpha):
+        s = Gsk.ColorStop()
+        s.offset = max(0.0, min(1.0, offset))
+        c = Gdk.RGBA()
+        c.red = c.green = c.blue = 0.0
+        c.alpha = max(0.0, min(1.0, alpha))
+        s.color = c
+        return s
+
+    class EdgeFadeBox(Gtk.Box):
+        __gtype_name__ = "SysmenuEdgeFadeBox"
+
+        def __init__(self, scrolled):
+            super().__init__(orientation=Gtk.Orientation.VERTICAL)
+            self.set_overflow(Gtk.Overflow.HIDDEN)
+            self.append(scrolled)
+            adj = scrolled.get_vadjustment()
+            self._adj = adj
+            if adj is not None:
+                adj.connect("value-changed", lambda *_a: self.queue_draw())
+                adj.connect("changed", lambda *_a: self.queue_draw())
+
+        def _strengths(self):
+            adj = self._adj
+            if adj is None:
+                return 0.0, 0.0
+            below = adj.get_upper() - adj.get_page_size() - adj.get_value()
+            above = adj.get_value()
+            if adj.get_page_size() <= 0 or adj.get_upper() <= adj.get_page_size() + 1:
+                return 0.0, 0.0
+            return max(0.0, min(1.0, above / FADE_ZONE)), max(0.0, min(1.0, below / FADE_ZONE))
+
+        def do_snapshot(self, snapshot):
+            child = self.get_first_child()
+            width, height = self.get_width(), self.get_height()
+            top, bot = self._strengths()
+            if child is None or width <= 0 or height <= 4 * FADE_ZONE or (top < 0.02 and bot < 0.02):
+                Gtk.Box.do_snapshot(self, snapshot)
+                return
+            z = FADE_ZONE / height
+            area = Graphene.Rect().init(0, 0, width, height)
+            p0, p1 = Graphene.Point().init(0, 0), Graphene.Point().init(0, height)
+
+            # 1. sharp rows, fully transparent at a clipped edge
+            snapshot.push_mask(Gsk.MaskMode.ALPHA)
+            snapshot.append_linear_gradient(area, p0, p1, [
+                stop(0.0, 1.0 - top), stop(z, 1.0), stop(1.0 - z, 1.0), stop(1.0, 1.0 - bot)])
+            snapshot.pop()
+            self.snapshot_child(child, snapshot)
+            snapshot.pop()
+
+            # 2. blurred copy that is strongest in the middle of each fade zone
+            snapshot.push_clip(area)
+            snapshot.push_mask(Gsk.MaskMode.ALPHA)
+            snapshot.append_linear_gradient(area, p0, p1, [
+                stop(0.0, 0.0), stop(z * 0.5, 0.9 * top), stop(z, 0.0),
+                stop(1.0 - z, 0.0), stop(1.0 - z * 0.5, 0.9 * bot), stop(1.0, 0.0)])
+            snapshot.pop()
+            snapshot.push_blur(FADE_BLUR)
+            self.snapshot_child(child, snapshot)
+            snapshot.pop()
+            snapshot.pop()
+            snapshot.pop()
+
+    return EdgeFadeBox
+
+
 def main():
     if not wayland_socket_alive():
         raise SystemExit(0)
@@ -817,6 +885,16 @@ def main():
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gtk4LayerShell", "1.0")
     from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as LayerShell, Pango
+
+    # Optional: blur/fade rows at clipped list edges (needs GTK >= 4.10); lists still work without it
+    try:
+        gi.require_version("Gsk", "4.0")
+        gi.require_version("Graphene", "1.0")
+        from gi.repository import Graphene, Gsk
+        EdgeFadeBox = make_edge_fade_class(Gtk, Gdk, Gsk, Graphene)
+    except Exception:
+        EdgeFadeBox = None
+    SCROLL_MARGIN = (FADE_ZONE + 4.0) if EdgeFadeBox else 4.0
 
     def make_symbolic_icon(icon_theme, names, fallback_text, size):
         for name in names:
@@ -863,10 +941,10 @@ def main():
         cur, page = vadj.get_value(), vadj.get_page_size()
         if page <= 0:
             return
-        if y_top < cur:
-            vadj.set_value(max(0.0, y_top - 4))
-        elif y_bot > cur + page:
-            vadj.set_value(min(max(0.0, vadj.get_upper() - page), y_bot - page + 4))
+        if y_top < cur + (SCROLL_MARGIN - 4.0):
+            vadj.set_value(max(0.0, y_top - SCROLL_MARGIN))
+        elif y_bot > cur + page - (SCROLL_MARGIN - 4.0):
+            vadj.set_value(min(max(0.0, vadj.get_upper() - page), y_bot - page + SCROLL_MARGIN))
 
     class DesktopCache:
         """Shared .desktop app & icon cache for LauncherPanel and AltTabPanel."""
@@ -1146,7 +1224,7 @@ def main():
 
             self.scroll = Gtk.ScrolledWindow()
             self.scroll.add_css_class("sm-scroll")
-            self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.EXTERNAL)  # no scrollbar; wheel still scrolls
             self.scroll.set_min_content_height(min_h)
             self.scroll.set_max_content_height(max_h)
             self.scroll.set_propagate_natural_height(False)
@@ -1164,7 +1242,7 @@ def main():
                 scroll_motion.connect("leave", self._on_scroll_leave)
                 self.scroll.add_controller(scroll_motion)
 
-            self.card.append(self.scroll)
+            self.card.append(EdgeFadeBox(self.scroll) if EdgeFadeBox else self.scroll)
             self.win.set_child(self.card)
 
             key_ctrl = Gtk.EventControllerKey()
