@@ -18,6 +18,10 @@ for script_name in \
     power-menu \
     alttab \
     tray-drawer-toggle \
+    waybar-open \
+    rice-tray-start \
+    rice-health \
+    rice-health-ui \
     apply-theme \
     sync-appimages; do
     install_bin "bin/$script_name"

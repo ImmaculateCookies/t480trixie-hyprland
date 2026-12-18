@@ -30,6 +30,10 @@ if [ "$wb_style" = "flush" ]; then
 fi
 
 install_bin "bin/tray-drawer-toggle"
+install_bin "bin/waybar-open"
+install_bin "bin/rice-tray-start"
+install_bin "bin/rice-health"
+install_bin "bin/rice-health-ui"
 rm -f "$HOME/.local/bin/tray-backdrop"
 
 if [ -f "$C/hypr/hyprland.lua" ]; then
@@ -86,5 +90,11 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v waybar >/dev/null 2>&
 
     if [ -x "$HOME/.local/bin/sysmenu" ]; then
         "$HOME/.local/bin/sysmenu" start >/dev/null 2>&1 || true
+    fi
+    if [ -x "$HOME/.local/bin/rice-tray-start" ]; then
+        nohup setsid "$HOME/.local/bin/rice-tray-start" >/dev/null 2>&1 </dev/null &
+    fi
+    if [ -x "$HOME/.local/bin/rice-health" ]; then
+        "$HOME/.local/bin/rice-health" --signal >/dev/null 2>&1 || true
     fi
 fi

@@ -1,0 +1,706 @@
+#!/usr/bin/python3
+"""Standalone Catppuccin Mocha GTK4 Diagnostics & Project Logs Viewer.
+
+Runs out-of-process from sysmenu-daemon so it always opens cleanly even when
+sysmenu-daemon itself is crashed or unresponsive. Falls back to a standard
+floating GTK window if gtk4-layer-shell is unavailable, or kitty if GTK fails.
+"""
+from __future__ import annotations
+
+from ctypes import CDLL, RTLD_GLOBAL
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+
+HOME = os.path.expanduser("~")
+BIN_DIR = os.path.join(HOME, ".local", "bin")
+HEALTH_BIN = os.path.join(BIN_DIR, "rice-health")
+
+CSS = """
+window.rh-win,
+window.rh-win.background {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+.rh-backdrop {
+  background-color: rgba(17, 17, 27, 0.36);
+}
+box.rh-card {
+  background-color: #181825;
+  border: 1px solid #313244;
+  border-radius: 0px;
+  padding: 14px 16px;
+  box-shadow: none;
+}
+box.rh-header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #313244;
+}
+label.rh-badge-icon {
+  color: #11111b;
+  background-color: #89b4fa;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 800;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+}
+label.rh-badge-icon.error {
+  background-color: #f38ba8;
+}
+label.rh-badge-icon.warning {
+  background-color: #f9e2af;
+}
+label.rh-badge-icon.ok {
+  background-color: #a6e3a1;
+}
+label.rh-title {
+  color: #cdd6f4;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+label.rh-subtitle {
+  color: #a6adc8;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+}
+button.rh-tab {
+  background-image: none;
+  background-color: #1e1e2e;
+  color: #a6adc8;
+  border: 1px solid #313244;
+  border-radius: 0px;
+  padding: 4px 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+  outline-style: none;
+}
+button.rh-tab:hover {
+  background-color: #262838;
+  color: #cdd6f4;
+}
+button.rh-tab.active {
+  background-color: #313244;
+  color: #cba6f7;
+  border-color: #cba6f7;
+}
+scrolledwindow.rh-scroll,
+scrolledwindow.rh-scroll > viewport {
+  background-color: transparent;
+  border: none;
+}
+box.rh-issue {
+  background-color: #1e1e2e;
+  border: 1px solid #313244;
+  border-left: 3px solid #f38ba8;
+  padding: 10px 12px;
+}
+box.rh-issue.warning {
+  border-left-color: #f9e2af;
+}
+label.rh-sev {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+}
+label.rh-sev.error {
+  background-color: rgba(243, 139, 168, 0.16);
+  color: #f38ba8;
+}
+label.rh-sev.warning {
+  background-color: rgba(249, 226, 175, 0.14);
+  color: #f9e2af;
+}
+label.rh-cat {
+  color: #89b4fa;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+label.rh-issue-title {
+  color: #cdd6f4;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+label.rh-issue-cause {
+  color: #bac2de;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+}
+label.rh-code {
+  background-color: #11111b;
+  color: #a6adc8;
+  border: 1px solid #313244;
+  padding: 6px 8px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+}
+box.rh-check-row {
+  background-color: #1e1e2e;
+  border: 1px solid #313244;
+  padding: 6px 10px;
+}
+label.rh-chk-badge {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  min-width: 48px;
+}
+label.rh-chk-badge.ok { color: #a6e3a1; }
+label.rh-chk-badge.warn { color: #f9e2af; }
+label.rh-chk-badge.error { color: #f38ba8; }
+label.rh-chk-name {
+  color: #cdd6f4;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  min-width: 190px;
+}
+label.rh-chk-detail {
+  color: #a6adc8;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+}
+box.rh-log-block {
+  background-color: #11111b;
+  border: 1px solid #313244;
+  padding: 8px 10px;
+}
+label.rh-log-hdr {
+  color: #cba6f7;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+label.rh-log-body {
+  color: #bac2de;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+}
+label.rh-empty-ok {
+  color: #a6e3a1;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 28px 12px;
+}
+box.rh-footer {
+  padding-top: 10px;
+  border-top: 1px solid #313244;
+}
+button.rh-btn {
+  background-image: none;
+  background-color: #313244;
+  color: #cdd6f4;
+  border: none;
+  border-radius: 0px;
+  padding: 6px 14px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+  outline-style: none;
+}
+button.rh-btn:hover {
+  background-color: #45475a;
+}
+button.rh-btn.primary {
+  background-color: #cba6f7;
+  color: #11111b;
+}
+button.rh-btn.primary:hover {
+  background-color: #a682df;
+}
+button.rh-fix-btn {
+  background-image: none;
+  background-color: #313244;
+  color: #cba6f7;
+  border: 1px solid #45475a;
+  border-radius: 0px;
+  padding: 3px 10px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: none;
+  outline-style: none;
+}
+button.rh-fix-btn:hover {
+  background-color: #cba6f7;
+  color: #11111b;
+}
+"""
+
+
+def load_layer_shell() -> bool:
+    candidates = []
+    for pat in (
+        "/usr/lib/*/libgtk4-layer-shell*.so*",
+        "/usr/lib/libgtk4-layer-shell*.so*",
+        "/lib/*/libgtk4-layer-shell*.so*",
+    ):
+        candidates.extend(sorted(glob.glob(pat), key=len))
+    candidates.extend(["libgtk4-layer-shell.so.0", "libgtk4-layer-shell.so.1", "libgtk4-layer-shell.so"])
+    for lib in dict.fromkeys(candidates):
+        try:
+            CDLL(lib, mode=RTLD_GLOBAL)
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def fetch_report_sync() -> dict:
+    try:
+        out = subprocess.check_output([HEALTH_BIN, "json"], text=True, stderr=subprocess.DEVNULL, timeout=5.0)
+        return json.loads(out)
+    except Exception as exc:
+        return {
+            "timestamp": "",
+            "status": "error",
+            "error_count": 1,
+            "warning_count": 0,
+            "total_issues": 1,
+            "issues": [{
+                "id": "health-probe-failed",
+                "category": "daemon",
+                "severity": "error",
+                "title": "Failed to invoke rice-health probe",
+                "cause": str(exc),
+                "details": "",
+                "log_source": "",
+                "fix_label": "",
+                "fix_cmd": [],
+            }],
+            "checks": [],
+            "logs": [],
+            "sni_items": [],
+        }
+
+
+def fetch_text_report() -> str:
+    try:
+        res = subprocess.run([HEALTH_BIN, "report"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=5.0, check=False)
+        return res.stdout
+    except Exception as exc:
+        return f"rice-health report failed: {exc}"
+
+
+def fallback_terminal() -> int:
+    if shutil.which("kitty"):
+        cmd = f"{HEALTH_BIN} report; printf '\\nPress Enter to close...'; read -r _"
+        os.execvp("kitty", ["kitty", "-T", "Desktop Diagnostics", "sh", "-c", cmd])
+    print(fetch_text_report())
+    return 0
+
+
+def main() -> int:
+    try:
+        has_ls = load_layer_shell()
+        import gi
+        gi.require_version("Gtk", "4.0")
+        from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+        LayerShell = None
+        if has_ls:
+            try:
+                gi.require_version("Gtk4LayerShell", "1.0")
+                from gi.repository import Gtk4LayerShell as LayerShell
+            except Exception:
+                LayerShell = None
+    except Exception:
+        return fallback_terminal()
+
+    class DiagnosticsApp(Gtk.Application):
+        def __init__(self):
+            super().__init__(application_id="org.t480rice.HealthViewer", flags=Gio.ApplicationFlags.FLAGS_NONE)
+            self.active_tab = "issues"
+            self.report = fetch_report_sync()
+            self.win = None
+            self.backdrop_win = None
+
+        def do_activate(self):
+            if self.win is not None:
+                self.win.present()
+                return
+
+            display = Gdk.Display.get_default()
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                settings.set_property("gtk-application-prefer-dark-theme", True)
+                settings.set_property("gtk-icon-theme-name", "Papirus-Dark")
+
+            css = Gtk.CssProvider()
+            if hasattr(css, "load_from_string"):
+                css.load_from_string(CSS)
+            else:
+                css.load_from_data(CSS.encode("utf-8"))
+            Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+
+            if LayerShell is not None:
+                self.backdrop_win = Gtk.Window(application=self)
+                self.backdrop_win.add_css_class("rh-win")
+                self.backdrop_win.set_decorated(False)
+                LayerShell.init_for_window(self.backdrop_win)
+                LayerShell.set_namespace(self.backdrop_win, "rice-health-backdrop")
+                LayerShell.set_layer(self.backdrop_win, LayerShell.Layer.TOP)
+                LayerShell.set_exclusive_zone(self.backdrop_win, -1)
+                for edge in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM, LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+                    LayerShell.set_anchor(self.backdrop_win, edge, True)
+                fill = Gtk.CenterBox(orientation=Gtk.Orientation.VERTICAL)
+                fill.add_css_class("rh-backdrop")
+                fill.set_hexpand(True)
+                fill.set_vexpand(True)
+                self.backdrop_win.set_child(fill)
+                bg_click = Gtk.GestureClick()
+                bg_click.connect("pressed", lambda *_a: self.quit())
+                self.backdrop_win.add_controller(bg_click)
+                self.backdrop_win.connect("close-request", lambda *_a: (self.quit(), True)[1])
+                self.backdrop_win.present()
+
+            self.win = Gtk.Window(application=self)
+            self.win.add_css_class("rh-win")
+            self.win.set_title("Desktop Diagnostics")
+            self.win.set_decorated(False)
+            self.win.set_resizable(False)
+            self.win.connect("close-request", lambda *_a: (self.quit(), True)[1])
+            if LayerShell is not None:
+                LayerShell.init_for_window(self.win)
+                LayerShell.set_namespace(self.win, "rice-health-ui")
+                LayerShell.set_layer(self.win, LayerShell.Layer.OVERLAY)
+                LayerShell.set_keyboard_mode(self.win, LayerShell.KeyboardMode.EXCLUSIVE)
+                LayerShell.set_exclusive_zone(self.win, -1)
+
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            card.add_css_class("rh-card")
+            card.set_size_request(760, 520)
+
+            # Header
+            hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            hdr.add_css_class("rh-header")
+
+            self.badge = Gtk.Label(label="i")
+            self.badge.add_css_class("rh-badge-icon")
+            self.badge.set_halign(Gtk.Align.CENTER)
+            self.badge.set_valign(Gtk.Align.CENTER)
+            hdr.append(self.badge)
+
+            title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            title_box.set_hexpand(True)
+            title = Gtk.Label(label="Desktop Diagnostics & Project Logs")
+            title.add_css_class("rh-title")
+            title.set_xalign(0)
+            self.subtitle = Gtk.Label(label="")
+            self.subtitle.add_css_class("rh-subtitle")
+            self.subtitle.set_xalign(0)
+            title_box.append(title)
+            title_box.append(self.subtitle)
+            hdr.append(title_box)
+
+            self.tab_btns = {}
+            for key, lbl in (("issues", "Issues"), ("logs", "Project Logs"), ("checks", "Checks")):
+                btn = Gtk.Button(label=lbl)
+                btn.add_css_class("rh-tab")
+                btn.set_focusable(False)
+                btn.connect("clicked", lambda _b, k=key: self._switch_tab(k))
+                hdr.append(btn)
+                self.tab_btns[key] = btn
+            card.append(hdr)
+
+            # Body
+            self.scroll = Gtk.ScrolledWindow()
+            self.scroll.add_css_class("rh-scroll")
+            self.scroll.set_vexpand(True)
+            self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            self.scroll.set_child(self.content)
+            card.append(self.scroll)
+
+            # Footer
+            ftr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            ftr.add_css_class("rh-footer")
+            self.status_lbl = Gtk.Label(label="Scoped strictly to project configs, daemons, and tray applets")
+            self.status_lbl.add_css_class("rh-subtitle")
+            self.status_lbl.set_xalign(0)
+            self.status_lbl.set_hexpand(True)
+            self.status_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            ftr.append(self.status_lbl)
+
+            recheck_btn = Gtk.Button(label="Re-check")
+            recheck_btn.add_css_class("rh-btn")
+            recheck_btn.set_focusable(False)
+            recheck_btn.connect("clicked", lambda *_a: self._refresh_async())
+            ftr.append(recheck_btn)
+
+            copy_btn = Gtk.Button(label="Copy Report")
+            copy_btn.add_css_class("rh-btn")
+            copy_btn.set_focusable(False)
+            copy_btn.connect("clicked", lambda *_a: self._copy_report())
+            ftr.append(copy_btn)
+
+            close_btn = Gtk.Button(label="Close")
+            close_btn.add_css_class("rh-btn")
+            close_btn.add_css_class("primary")
+            close_btn.set_focusable(False)
+            close_btn.connect("clicked", lambda *_a: self.quit())
+            ftr.append(close_btn)
+            card.append(ftr)
+
+            self.win.set_child(card)
+            key_ctrl = Gtk.EventControllerKey()
+            key_ctrl.connect("key-pressed", self._on_key)
+            self.win.add_controller(key_ctrl)
+
+            self._render()
+            self.win.present()
+
+        def _on_key(self, _c, keyval, _kc, _st):
+            if keyval in (Gdk.KEY_Escape, Gdk.KEY_q):
+                self.quit()
+                return True
+            if keyval == Gdk.KEY_r:
+                self._refresh_async()
+                return True
+            return False
+
+        def _switch_tab(self, tab: str):
+            self.active_tab = tab
+            self._render()
+
+        def _run_fix(self, cmd: list[str], label: str):
+            if not cmd:
+                return
+            self.status_lbl.set_text(f"Running: {label}...")
+
+            def _worker():
+                try:
+                    subprocess.run(
+                        cmd,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                        timeout=15.0,
+                        check=False,
+                    )
+                    import time
+                    time.sleep(0.4)
+                except Exception:
+                    pass
+                GLib.idle_add(lambda: (self._refresh_async(f"Finished: {label}"), GLib.SOURCE_REMOVE)[1])
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _refresh_async(self, note: str = ""):
+            self.status_lbl.set_text("Running active probes...")
+
+            def _worker():
+                rep = fetch_report_sync()
+                subprocess.run([HEALTH_BIN, "--signal"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+                def _apply():
+                    self.report = rep
+                    self._render()
+                    self.status_lbl.set_text(note or f"Updated at {rep.get('timestamp', 'now')}")
+                    return GLib.SOURCE_REMOVE
+
+                GLib.idle_add(_apply)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _copy_report(self):
+            txt = fetch_text_report()
+            if shutil.which("wl-copy"):
+                try:
+                    subprocess.run(["wl-copy"], input=txt, text=True, timeout=2.0, check=False)
+                    self.status_lbl.set_text("Copied scoped diagnostics report to clipboard.")
+                    return
+                except Exception:
+                    pass
+            cb = Gdk.Display.get_default().get_clipboard()
+            cb.set(txt)
+            self.status_lbl.set_text("Copied diagnostics report to clipboard.")
+
+        def _clear_content(self):
+            while (child := self.content.get_first_child()) is not None:
+                self.content.remove(child)
+
+        def _render(self):
+            rep = self.report
+            err_n = rep.get("error_count", 0)
+            warn_n = rep.get("warning_count", 0)
+            st = rep.get("status", "ok")
+
+            for cls in ("error", "warning", "ok"):
+                self.badge.remove_css_class(cls)
+            self.badge.add_css_class(st if st in ("error", "warning", "ok") else "ok")
+
+            if err_n == 0 and warn_n == 0:
+                self.subtitle.set_text(f"All project checks clean  |  Checked {rep.get('timestamp', '')}")
+            else:
+                self.subtitle.set_text(f"{err_n} error(s), {warn_n} warning(s)  |  Checked {rep.get('timestamp', '')}")
+
+            for k, btn in self.tab_btns.items():
+                if k == self.active_tab:
+                    btn.add_css_class("active")
+                else:
+                    btn.remove_css_class("active")
+
+            self.tab_btns["issues"].set_label(f"Issues ({rep.get('total_issues', 0)})")
+            self.tab_btns["logs"].set_label(f"Project Logs ({len(rep.get('logs', []))})")
+            self.tab_btns["checks"].set_label(f"Checks ({len(rep.get('checks', []))})")
+
+            self._clear_content()
+            if self.active_tab == "issues":
+                self._render_issues(rep)
+            elif self.active_tab == "logs":
+                self._render_logs(rep)
+            else:
+                self._render_checks(rep)
+
+        def _render_issues(self, rep: dict):
+            issues = rep.get("issues") or []
+            if not issues:
+                ok_lbl = Gtk.Label(label="No broken project components or silent failures detected.")
+                ok_lbl.add_css_class("rh-empty-ok")
+                ok_lbl.set_halign(Gtk.Align.CENTER)
+                self.content.append(ok_lbl)
+                return
+
+            logs_by_name = {lg.get("name"): lg for lg in (rep.get("logs") or [])}
+            for it in issues:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                box.add_css_class("rh-issue")
+                if it.get("severity") != "error":
+                    box.add_css_class("warning")
+
+                top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                sev = Gtk.Label(label=it.get("severity", "warn").upper())
+                sev.add_css_class("rh-sev")
+                sev.add_css_class("error" if it.get("severity") == "error" else "warning")
+                top.append(sev)
+
+                cat = Gtk.Label(label=f"[{it.get('category', 'system')}]")
+                cat.add_css_class("rh-cat")
+                top.append(cat)
+
+                ttl = Gtk.Label(label=it.get("title", ""))
+                ttl.add_css_class("rh-issue-title")
+                ttl.set_xalign(0)
+                ttl.set_hexpand(True)
+                ttl.set_wrap(True)
+                top.append(ttl)
+
+                if it.get("fix_label") and it.get("fix_cmd"):
+                    fbtn = Gtk.Button(label=it["fix_label"])
+                    fbtn.add_css_class("rh-fix-btn")
+                    fbtn.set_focusable(False)
+                    fbtn.connect("clicked", lambda _b, c=it["fix_cmd"], l=it["fix_label"]: self._run_fix(c, l))
+                    top.append(fbtn)
+                box.append(top)
+
+                cause = Gtk.Label(label=it.get("cause", ""))
+                cause.add_css_class("rh-issue-cause")
+                cause.set_xalign(0)
+                cause.set_wrap(True)
+                cause.set_selectable(True)
+                box.append(cause)
+
+                snippet_lines = []
+                if it.get("details"):
+                    snippet_lines.extend(it["details"].splitlines()[-8:])
+                elif it.get("log_source") and it["log_source"] in logs_by_name:
+                    snippet_lines.extend(logs_by_name[it["log_source"]].get("lines", [])[-6:])
+
+                if snippet_lines:
+                    code = Gtk.Label(label="\n".join(snippet_lines))
+                    code.add_css_class("rh-code")
+                    code.set_xalign(0)
+                    code.set_wrap(True)
+                    code.set_selectable(True)
+                    box.append(code)
+
+                self.content.append(box)
+
+        def _render_logs(self, rep: dict):
+            logs = rep.get("logs") or []
+            if not logs:
+                lbl = Gtk.Label(label="No runtime errors or project daemon logs recorded yet.")
+                lbl.add_css_class("rh-subtitle")
+                lbl.set_halign(Gtk.Align.CENTER)
+                self.content.append(lbl)
+                return
+
+            for lg in logs:
+                blk = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                blk.add_css_class("rh-log-block")
+                hdr = Gtk.Label(label=f"{lg.get('label', lg.get('name'))}  —  {lg.get('path', '')}")
+                hdr.add_css_class("rh-log-hdr")
+                hdr.set_xalign(0)
+                hdr.set_wrap(True)
+                blk.append(hdr)
+
+                body = Gtk.Label(label="\n".join(lg.get("lines") or []))
+                body.add_css_class("rh-log-body")
+                body.set_xalign(0)
+                body.set_wrap(True)
+                body.set_selectable(True)
+                blk.append(body)
+                self.content.append(blk)
+
+        def _render_checks(self, rep: dict):
+            for chk in rep.get("checks") or []:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                row.add_css_class("rh-check-row")
+                st = chk.get("status", "ok")
+                bd = Gtk.Label(label=st.upper())
+                bd.add_css_class("rh-chk-badge")
+                bd.add_css_class(st if st in ("ok", "warn", "error") else "warn")
+                bd.set_xalign(0)
+                row.append(bd)
+
+                nm = Gtk.Label(label=chk.get("name", ""))
+                nm.add_css_class("rh-chk-name")
+                nm.set_xalign(0)
+                row.append(nm)
+
+                dt = Gtk.Label(label=chk.get("detail", ""))
+                dt.add_css_class("rh-chk-detail")
+                dt.set_xalign(0)
+                dt.set_hexpand(True)
+                dt.set_wrap(True)
+                row.append(dt)
+                self.content.append(row)
+
+            sni_items = rep.get("sni_items") or []
+            sni_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            sni_box.add_css_class("rh-log-block")
+            sni_hdr = Gtk.Label(label="StatusNotifierWatcher Registered Items")
+            sni_hdr.add_css_class("rh-log-hdr")
+            sni_hdr.set_xalign(0)
+            sni_box.append(sni_hdr)
+            sni_txt = "\n".join(f"• {it['raw']} (pid={it['pid']})" for it in sni_items) or "(none)"
+            sni_lbl = Gtk.Label(label=sni_txt)
+            sni_lbl.add_css_class("rh-log-body")
+            sni_lbl.set_xalign(0)
+            sni_lbl.set_wrap(True)
+            sni_lbl.set_selectable(True)
+            sni_box.append(sni_lbl)
+            self.content.append(sni_box)
+
+    app = DiagnosticsApp()
+    return app.run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

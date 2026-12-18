@@ -23,6 +23,9 @@ printf '%s\n' "${MENU_STYLE:-glass}" > "$C/sysmenu/style"
 command -v jq >/dev/null || echo "Warning: jq is missing. Run: sudo apt install -y jq"
 install_bin "bin/alttab"
 install_bin "bin/apply-theme"
+install_bin "bin/rice-tray-start"
+install_bin "bin/rice-health"
+install_bin "bin/rice-health-ui"
 "$HOME/.local/bin/apply-theme" >/dev/null 2>&1 || true
 
 # Remove deprecated standalone binaries when upgrading from older installs
@@ -49,7 +52,9 @@ if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
         setsid "$HOME/.local/bin/battery-notify" >/dev/null 2>&1 </dev/null &
     fi
 
-    pkill -x swaybg 2>/dev/null || true
-    setsid sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.webp ]; then exec swaybg -i ~/Pictures/wall.webp -m fill -c "#1e1e2e"; else exec swaybg -c "#1e1e2e"; fi' >/dev/null 2>&1 </dev/null &
+    pkill -u "$(id -un)" -x swaybg 2>/dev/null || true
+    if command -v swaybg >/dev/null 2>&1; then
+        nohup setsid sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c "#1e1e2e"; elif [ -f ~/Pictures/wall.webp ]; then exec swaybg -i ~/Pictures/wall.webp -m fill -c "#1e1e2e"; else exec swaybg -c "#1e1e2e"; fi' >/dev/null 2>&1 </dev/null &
+    fi
     hyprctl reload >/dev/null 2>&1 || true
 fi

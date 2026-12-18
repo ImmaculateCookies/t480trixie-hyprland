@@ -1,0 +1,1115 @@
+#!/usr/bin/env python3
+"""Scoped project health & silent-failure detector for t480trixie-hyprland.
+
+Probes ONLY components, config files, custom daemons, and tray applets managed by
+this project (no unfiltered system-wide journal/dmesg dumps).
+
+Subcommands:
+  waybar    Emit single-line Waybar JSON for custom/tray-health (default)
+  json      Emit full structured JSON (issues, checks, logs)
+  report    Emit plain-text diagnostic report & scoped logs
+  --signal  Safely refresh Waybar custom/tray-health via SIGRTMIN+10 (checks SigCgt)
+"""
+from __future__ import annotations
+
+import datetime
+import fcntl
+import glob
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/sysmenu-{os.getuid()}"
+LOG_DIR = os.path.join(RUNTIME, "rice-logs")
+BIN_DIR = os.path.join(HOME, ".local", "bin")
+UNIT = "sysmenu.service"
+RTMIN_SIGNAL_OFFSET = 10
+STARTUP_GRACE_SECS = 9.0
+
+
+def strip_jsonc(raw: str) -> str:
+    """Strip // line comments, /* */ block comments, and trailing commas outside strings."""
+    out: list[str] = []
+    i, n = 0, len(raw)
+    in_str = False
+    esc = False
+    while i < n:
+        ch = raw[i]
+        if in_str:
+            out.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and i + 1 < n and raw[i + 1] == "/":
+            nl = raw.find("\n", i + 2)
+            i = n if nl == -1 else nl
+        elif ch == "/" and i + 1 < n and raw[i + 1] == "*":
+            end = raw.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+        else:
+            out.append(ch)
+            i += 1
+    cleaned = "".join(out)
+    # Remove trailing commas before } or ] cleanly outside strings
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+    return cleaned
+
+
+def run_cmd(cmd: list[str], timeout: float = 1.5) -> tuple[int, str, str]:
+    try:
+        res = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        return res.returncode, res.stdout.strip(), res.stderr.strip()
+    except FileNotFoundError:
+        return 127, "", f"{cmd[0]}: not found"
+    except subprocess.TimeoutExpired:
+        return 124, "", f"{cmd[0]}: timed out after {timeout}s"
+    except OSError as exc:
+        return 1, "", str(exc)
+
+
+def list_user_procs() -> list[dict]:
+    uid = os.getuid()
+    procs: list[dict] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return procs
+    for name in entries:
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        base = f"/proc/{pid}"
+        try:
+            st = os.stat(base)
+            if st.st_uid != uid:
+                continue
+            with open(os.path.join(base, "comm"), "r", encoding="utf-8", errors="replace") as fh:
+                comm = fh.read().strip()
+            with open(os.path.join(base, "cmdline"), "rb") as fh:
+                raw_cmd = fh.read()
+            args = [part.decode("utf-8", "replace") for part in raw_cmd.split(b"\x00") if part]
+            procs.append({"pid": pid, "comm": comm, "args": args, "cmdline": " ".join(args)})
+        except OSError:
+            continue
+    return procs
+
+
+def find_procs(procs: list[dict], *, comm: str | None = None, cmd_contains: str | None = None, exclude_contains: str | None = None) -> list[dict]:
+    hits: list[dict] = []
+    for p in procs:
+        if comm is not None and p["comm"] != comm:
+            continue
+        if cmd_contains is not None and cmd_contains not in p["cmdline"]:
+            continue
+        if exclude_contains is not None and exclude_contains in p["cmdline"]:
+            continue
+        hits.append(p)
+    return hits
+
+
+def find_applet_procs(procs: list[dict], name: str) -> list[dict]:
+    hits: list[dict] = []
+    for p in procs:
+        args = p["args"]
+        if not args:
+            continue
+        first_base = os.path.basename(args[0])
+        if first_base in ("sh", "bash", "dash", "zsh"):
+            continue
+        if any(os.path.basename(a) == name for a in args[:4]):
+            hits.append(p)
+    return hits
+
+
+def in_startup_grace() -> bool:
+    now = time.time()
+    starting_stamp = os.path.join(RUNTIME, "rice-tray-starting")
+    if os.path.exists(starting_stamp):
+        try:
+            age = now - os.path.getmtime(starting_stamp)
+            with open(starting_stamp, "r", encoding="utf-8", errors="ignore") as fh:
+                pid_s = fh.read().strip()
+            if pid_s.isdigit() and os.path.exists(f"/proc/{pid_s}") and age < 15.0:
+                return True
+        except OSError:
+            pass
+    ready_stamp = os.path.join(RUNTIME, "rice-tray-ready")
+    if os.path.exists(ready_stamp):
+        return False
+    session_start = os.path.join(RUNTIME, "rice-session-start")
+    if os.path.exists(session_start):
+        try:
+            if (now - os.path.getmtime(session_start)) < STARTUP_GRACE_SECS:
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def dbus_get_owner(bus_flag: str, bus_name: str) -> tuple[bool, str, str]:
+    if not shutil.which("busctl"):
+        return False, "", "busctl not installed"
+    rc, out, err = run_cmd(
+        ["busctl", bus_flag, "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", "s", bus_name],
+        timeout=1.2,
+    )
+    if rc != 0:
+        return False, "", err or out or f"No owner for {bus_name}"
+    m = re.search(r'"([^"]+)"', out)
+    return (True, m.group(1), "") if m else (True, out, "")
+
+
+def dbus_get_pid(bus_flag: str, conn_name: str) -> int | None:
+    if not conn_name or not shutil.which("busctl"):
+        return None
+    rc, out, _err = run_cmd(
+        ["busctl", bus_flag, "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", conn_name],
+        timeout=1.0,
+    )
+    if rc != 0:
+        return None
+    m = re.search(r"\bu\s+(\d+)", out)
+    return int(m.group(1)) if m else None
+
+
+def get_sni_items() -> tuple[bool, str, list[dict], str]:
+    """Query org.kde.StatusNotifierWatcher owner and RegisteredStatusNotifierItems with PIDs."""
+    owned, owner_conn, owner_err = dbus_get_owner("--user", "org.kde.StatusNotifierWatcher")
+    if not owned:
+        return False, "", [], owner_err
+
+    rc, out, err = run_cmd(
+        [
+            "busctl", "--user", "--json=short", "get-property",
+            "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
+            "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems",
+        ],
+        timeout=1.5,
+    )
+    raw_items: list[str] = []
+    if rc == 0 and out.startswith("{"):
+        try:
+            payload = json.loads(out)
+            data = payload.get("data")
+            if isinstance(data, list):
+                raw_items = [str(x) for x in data]
+        except json.JSONDecodeError:
+            raw_items = []
+    else:
+        rc2, out2, err2 = run_cmd(
+            [
+                "busctl", "--user", "get-property",
+                "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
+                "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems",
+            ],
+            timeout=1.5,
+        )
+        if rc2 != 0:
+            return True, owner_conn, [], err2 or err or "Failed reading RegisteredStatusNotifierItems"
+        raw_items = re.findall(r'"([^"]+)"', out2)
+
+    items: list[dict] = []
+    pid_cache: dict[str, int | None] = {}
+    for entry in raw_items:
+        if "/" in entry:
+            bus_name, obj_path = entry.split("/", 1)
+            obj_path = "/" + obj_path
+        else:
+            bus_name, obj_path = entry, "/StatusNotifierItem"
+        if bus_name not in pid_cache:
+            pid_cache[bus_name] = dbus_get_pid("--user", bus_name)
+        items.append({"raw": entry, "bus": bus_name, "path": obj_path, "pid": pid_cache[bus_name]})
+    return True, owner_conn, items, ""
+
+
+def read_tail(path: str, max_lines: int = 30) -> list[str]:
+    if not os.path.isfile(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+        return lines[-max_lines:]
+    except OSError:
+        return []
+
+
+def check_log_for_exit_error(lines: list[str]) -> str | None:
+    for line in reversed(lines):
+        m = re.search(r"exited with rc=(\d+)", line)
+        if m:
+            rc = int(m.group(1))
+            if rc != 0:
+                return f"Process crashed / exited non-zero (rc={rc}): {line}"
+            return f"Process exited unexpectedly (rc=0): {line}"
+    return None
+
+
+def flock_held_readonly(path: str) -> bool:
+    if not os.path.exists(path):
+        return False
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        except OSError:
+            return True
+    finally:
+        os.close(fd)
+
+
+def ping_sysmenu_daemon() -> tuple[bool, str]:
+    fifo = os.path.join(RUNTIME, "sysmenu.fifo")
+    lock = os.path.join(RUNTIME, "sysmenu-daemon.lock")
+    pong = os.path.join(RUNTIME, "sysmenu.pong")
+    sess = os.path.join(RUNTIME, "sysmenu.session")
+
+    if not os.path.exists(fifo):
+        return False, "sysmenu.fifo missing"
+    if not flock_held_readonly(lock):
+        return False, "sysmenu-daemon lock not held"
+
+    wl = os.environ.get("WAYLAND_DISPLAY", "")
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if wl or sig:
+        try:
+            with open(sess, "r", encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+            sess_wl = lines[0] if len(lines) > 0 else ""
+            sess_sig = lines[1] if len(lines) > 1 else ""
+            if wl and sess_wl != wl:
+                return False, f"sysmenu.session WAYLAND_DISPLAY mismatch ({sess_wl!r} != {wl!r})"
+            if sig and sess_sig != sig:
+                return False, f"sysmenu.session HYPRLAND_INSTANCE_SIGNATURE mismatch"
+        except OSError:
+            return False, "sysmenu.session unreadable"
+
+    tok = f"rh_{os.getpid()}_{int(time.time() * 1000)}"
+    try:
+        if os.path.exists(pong):
+            os.unlink(pong)
+    except OSError:
+        pass
+    try:
+        fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+        try:
+            os.write(fd, f"ping {tok}\n".encode("utf-8"))
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        return False, f"FIFO write failed ({exc})"
+
+    deadline = time.monotonic() + 0.35
+    while time.monotonic() < deadline:
+        try:
+            with open(pong, "r", encoding="utf-8") as fh:
+                if fh.read().startswith(f"{tok} "):
+                    return True, "responsive"
+        except OSError:
+            pass
+        time.sleep(0.025)
+    return False, "FIFO ping timed out (daemon unresponsive)"
+
+
+def read_menu_style() -> tuple[str | None, str]:
+    path = os.path.join(CONFIG_HOME, "sysmenu", "style")
+    if not os.path.isfile(path):
+        return None, "missing"
+    try:
+        raw = open(path, "r", encoding="utf-8").read().strip().lower()
+    except OSError as exc:
+        return None, f"unreadable ({exc})"
+    if raw in ("glass", "tinted", "solid", "original"):
+        return raw, "ok"
+    return raw, f"invalid value {raw!r}"
+
+
+def detect_bt_hardware_or_unit() -> tuple[bool, bool, str]:
+    """Return (bt_expected, has_hci, rfkill_summary)."""
+    hcis = sorted(glob.glob("/sys/class/bluetooth/hci*"))
+    has_hci = len(hcis) > 0
+    rfkill_notes: list[str] = []
+    for rf in sorted(glob.glob("/sys/class/rfkill/rfkill*")):
+        try:
+            rtype = open(os.path.join(rf, "type"), "r", encoding="utf-8").read().strip()
+            if rtype != "bluetooth":
+                continue
+            soft = open(os.path.join(rf, "soft"), "r", encoding="utf-8").read().strip()
+            hard = open(os.path.join(rf, "hard"), "r", encoding="utf-8").read().strip()
+            if hard == "1":
+                rfkill_notes.append(f"{os.path.basename(rf)}: hard-blocked")
+            elif soft == "1":
+                rfkill_notes.append(f"{os.path.basename(rf)}: soft-blocked")
+        except OSError:
+            continue
+
+    has_unit = False
+    if shutil.which("systemctl"):
+        rc, out, _ = run_cmd(["systemctl", "list-unit-files", "bluetooth.service"], timeout=1.0)
+        if rc == 0 and "bluetooth.service" in out:
+            has_unit = True
+
+    blueman_log = os.path.join(LOG_DIR, "blueman-applet.log")
+    bt_expected = has_hci or has_unit or bool(rfkill_notes) or os.path.exists(blueman_log)
+    return bt_expected, has_hci, "; ".join(rfkill_notes)
+
+
+def collect_health(include_logs: bool = False) -> dict:
+    issues: list[dict] = []
+    checks: list[dict] = []
+    procs = list_user_procs()
+    grace = in_startup_grace()
+    have_systemctl = shutil.which("systemctl") is not None
+
+    def add_issue(
+        issue_id: str,
+        category: str,
+        severity: str,
+        title: str,
+        cause: str,
+        *,
+        details: str = "",
+        log_source: str = "",
+        fix_label: str = "",
+        fix_cmd: list[str] | None = None,
+    ) -> None:
+        issues.append({
+            "id": issue_id,
+            "category": category,
+            "severity": severity,
+            "title": title,
+            "cause": cause,
+            "details": details,
+            "log_source": log_source,
+            "fix_label": fix_label,
+            "fix_cmd": fix_cmd or [],
+        })
+
+    def record_check(name: str, category: str, status: str, detail: str) -> None:
+        checks.append({"name": name, "category": category, "status": status, "detail": detail})
+
+    # ------------------------------------------------------------------
+    # 1. Waybar + tray-popup + StatusNotifierWatcher
+    # ------------------------------------------------------------------
+    main_wb = find_procs(procs, comm="waybar", exclude_contains="tray-popup.jsonc")
+    popup_wb = find_procs(procs, comm="waybar", cmd_contains="tray-popup.jsonc")
+    sni_owned, sni_owner_conn, sni_items, sni_err = get_sni_items()
+    sni_owner_pid = dbus_get_pid("--user", sni_owner_conn) if sni_owned else None
+
+    if not main_wb and not grace:
+        add_issue(
+            "waybar-main-down",
+            "daemon",
+            "error",
+            "Main Waybar process is not running",
+            "No live main waybar process found for current user.",
+            fix_label="Launch Waybar",
+            fix_cmd=["sh", "-c", "nohup setsid waybar >/dev/null 2>&1 </dev/null &"],
+        )
+        record_check("Main Waybar", "daemon", "error", "not running")
+    else:
+        record_check("Main Waybar", "daemon", "ok", f"pid {main_wb[0]['pid']}" if main_wb else "starting")
+
+    if not popup_wb and not grace:
+        add_issue(
+            "tray-popup-down",
+            "tray",
+            "error",
+            "Waybar tray-popup is not running",
+            "The tray drawer Waybar instance (tray-popup.jsonc) is stopped, so tray applets have no bar to render in.",
+            fix_label="Restart Tray & Menus",
+            fix_cmd=[os.path.join(BIN_DIR, "sysmenu"), "restart"],
+        )
+        record_check("Waybar tray-popup", "tray", "error", "stopped")
+    else:
+        record_check("Waybar tray-popup", "tray", "ok", f"pid {popup_wb[0]['pid']}" if popup_wb else "starting")
+
+    if not sni_owned and not grace:
+        add_issue(
+            "sni-watcher-missing",
+            "tray",
+            "error",
+            "D-Bus StatusNotifierWatcher is unavailable",
+            f"org.kde.StatusNotifierWatcher has no session D-Bus owner ({sni_err or 'not registered'}). Tray applets cannot publish icons.",
+            log_source="tray-launch.log",
+            fix_label="Restart Tray & Menus",
+            fix_cmd=[os.path.join(BIN_DIR, "sysmenu"), "restart"],
+        )
+        record_check("StatusNotifierWatcher", "tray", "error", sni_err or "unowned")
+    else:
+        owner_note = f"owner {sni_owner_conn}" + (f" (pid {sni_owner_pid})" if sni_owner_pid else "")
+        record_check("StatusNotifierWatcher", "tray", "ok" if sni_owned else "warn", owner_note if sni_owned else "starting")
+
+    # ------------------------------------------------------------------
+    # 2. Bluetooth + blueman-applet silent tray failure detector
+    # ------------------------------------------------------------------
+    bt_expected, has_hci, rfkill_note = detect_bt_hardware_or_unit()
+    blueman_bin = shutil.which("blueman-applet")
+    blueman_procs = find_applet_procs(procs, "blueman-applet")
+    blueman_pids = {p["pid"] for p in blueman_procs}
+    blueman_log_path = os.path.join(LOG_DIR, "blueman-applet.log")
+    blueman_log_lines = read_tail(blueman_log_path, 25)
+    blueman_exit_note = check_log_for_exit_error(blueman_log_lines)
+
+    if bt_expected:
+        bt_svc_state = "unknown"
+        if have_systemctl:
+            _rc_bt, out_bt, _ = run_cmd(["systemctl", "is-active", "bluetooth.service"], timeout=1.0)
+            bt_svc_state = out_bt or "unknown"
+
+        bluez_owned, bluez_conn, bluez_err = dbus_get_owner("--system", "org.bluez")
+
+        if bt_svc_state == "failed" or (has_hci and not bluez_owned and bt_svc_state in ("inactive", "failed")):
+            add_issue(
+                "bluetooth-service-down",
+                "desktop",
+                "error",
+                f"BlueZ service unhealthy ({bt_svc_state})",
+                f"bluetooth.service is '{bt_svc_state}' and org.bluez is {'active' if bluez_owned else 'missing on system D-Bus'}. {rfkill_note}".strip(),
+                details=bluez_err,
+                log_source="bluetooth.service",
+            )
+            record_check("BlueZ / bluetooth.service", "desktop", "error", f"state={bt_svc_state}, org.bluez={bluez_owned}")
+        else:
+            record_check(
+                "BlueZ / bluetooth.service",
+                "desktop",
+                "ok" if bluez_owned else "warn",
+                f"service={bt_svc_state}, org.bluez={'up' if bluez_owned else 'absent'}" + (f" ({rfkill_note})" if rfkill_note else ""),
+            )
+
+        if not blueman_bin:
+            add_issue(
+                "blueman-not-installed",
+                "tray",
+                "warn",
+                "blueman-applet is missing",
+                "Bluetooth hardware/service detected on system, but blueman-applet is not installed (install package: blueman).",
+            )
+            record_check("blueman-applet", "tray", "warn", "binary missing")
+        elif not blueman_procs:
+            if not grace or blueman_exit_note:
+                cause_parts = ["blueman-applet is not running, so no Bluetooth icon can appear in Waybar's tray."]
+                if blueman_exit_note:
+                    cause_parts.append(blueman_exit_note)
+                elif not sni_owned:
+                    cause_parts.append("org.kde.StatusNotifierWatcher is unowned on session D-Bus.")
+                if not bluez_owned:
+                    cause_parts.append(f"System D-Bus org.bluez is unavailable ({bluez_err or bt_svc_state}).")
+                if rfkill_note:
+                    cause_parts.append(f"rfkill state: {rfkill_note}.")
+                add_issue(
+                    "blueman-not-running",
+                    "tray",
+                    "error",
+                    "Bluetooth tray applet stopped (blueman-applet missing)",
+                    " ".join(cause_parts),
+                    details="\n".join(blueman_log_lines[-8:]),
+                    log_source="blueman-applet.log",
+                    fix_label="Re-launch Tray Applets",
+                    fix_cmd=[os.path.join(BIN_DIR, "rice-tray-start")],
+                )
+                record_check("blueman-applet", "tray", "error", blueman_exit_note or "not running")
+            else:
+                record_check("blueman-applet", "tray", "warn", "starting")
+        else:
+            # Silent-error check: blueman-applet IS alive, verify it actually registered in StatusNotifierWatcher!
+            matched_sni = [
+                it for it in sni_items
+                if (it["pid"] in blueman_pids) or ("blueman" in it["raw"].lower())
+            ]
+            if sni_owned and not matched_sni and not grace:
+                registered_desc = ", ".join(it["raw"] for it in sni_items) or "(none)"
+                add_issue(
+                    "blueman-sni-missing",
+                    "tray",
+                    "error",
+                    "Silent Bluetooth tray failure: blueman-applet alive but missing from tray",
+                    (
+                        f"blueman-applet is running (pid {', '.join(str(p) for p in sorted(blueman_pids))}), "
+                        "but it did NOT register a StatusNotifierItem on org.kde.StatusNotifierWatcher "
+                        "(e.g. started before tray-popup owned StatusNotifierWatcher or dropped SNI registration). "
+                        f"org.bluez={'up' if bluez_owned else 'down'}."
+                    ),
+                    details=f"Registered SNI items: {registered_desc}" + (f"\nrfkill: {rfkill_note}" if rfkill_note else ""),
+                    log_source="blueman-applet.log",
+                    fix_label="Restart blueman-applet",
+                    fix_cmd=["sh", "-c", "for p in $(pgrep -u \"$(id -un)\" 2>/dev/null || true); do [ -r \"/proc/$p/comm\" ] || continue; case \"$(cat \"/proc/$p/comm\" 2>/dev/null)\" in sh|bash|dash) continue ;; esac; tr '\\0' ' ' < \"/proc/$p/cmdline\" 2>/dev/null | grep -Fq blueman-applet && kill -TERM \"$p\" 2>/dev/null || true; done; sleep 0.25; exec \"$HOME/.local/bin/rice-tray-start\""],
+                )
+                record_check("blueman-applet", "tray", "error", f"pid {next(iter(blueman_pids))} NOT registered in SNI tray")
+            else:
+                sni_str = matched_sni[0]["raw"] if matched_sni else "starting"
+                record_check("blueman-applet", "tray", "ok", f"pid {next(iter(blueman_pids))} registered ({sni_str})")
+
+    # ------------------------------------------------------------------
+    # 3. Other project tray applets (udiskie, opensnitch-ui)
+    # ------------------------------------------------------------------
+    if shutil.which("udiskie"):
+        ud_procs = find_applet_procs(procs, "udiskie")
+        ud_pids = {p["pid"] for p in ud_procs}
+        ud_log = read_tail(os.path.join(LOG_DIR, "udiskie.log"), 15)
+        ud_exit = check_log_for_exit_error(ud_log)
+        if not ud_procs:
+            if not grace or ud_exit:
+                add_issue(
+                    "udiskie-down",
+                    "tray",
+                    "warn",
+                    "udiskie tray helper is not running",
+                    ud_exit or "udiskie --tray exited or failed to start; removable drive automount/tray icon unavailable.",
+                    details="\n".join(ud_log[-6:]),
+                    log_source="udiskie.log",
+                    fix_label="Re-launch Tray Applets",
+                    fix_cmd=[os.path.join(BIN_DIR, "rice-tray-start")],
+                )
+                record_check("udiskie", "tray", "warn", ud_exit or "not running")
+        else:
+            ud_sni = [it for it in sni_items if (it["pid"] in ud_pids) or ("udiskie" in it["raw"].lower())]
+            if sni_owned and not ud_sni and not grace:
+                add_issue(
+                    "udiskie-sni-missing",
+                    "tray",
+                    "warn",
+                    "udiskie running without Waybar tray registration",
+                    f"udiskie (pid {next(iter(ud_pids))}) is running without a StatusNotifierItem in tray-popup.",
+                    log_source="udiskie.log",
+                    fix_label="Re-launch Tray Applets",
+                    fix_cmd=[os.path.join(BIN_DIR, "rice-tray-start")],
+                )
+                record_check("udiskie", "tray", "warn", "not in SNI tray")
+            else:
+                record_check("udiskie", "tray", "ok", f"pid {next(iter(ud_pids))} in tray")
+
+    if shutil.which("opensnitch-ui"):
+        os_procs = find_applet_procs(procs, "opensnitch-ui")
+        os_pids = {p["pid"] for p in os_procs}
+        os_log = read_tail(os.path.join(LOG_DIR, "opensnitch-ui.log"), 15)
+        os_exit = check_log_for_exit_error(os_log)
+        if not os_procs and (not grace or os_exit):
+            add_issue(
+                "opensnitch-ui-down",
+                "tray",
+                "warn",
+                "OpenSnitch UI tray applet is not running",
+                os_exit or "opensnitch-ui is installed but not running; outbound firewall prompts will not show.",
+                details="\n".join(os_log[-6:]),
+                log_source="opensnitch-ui.log",
+                fix_label="Re-launch Tray Applets",
+                fix_cmd=[os.path.join(BIN_DIR, "rice-tray-start")],
+            )
+            record_check("opensnitch-ui", "tray", "warn", os_exit or "not running")
+        elif os_procs:
+            os_sni = [it for it in sni_items if (it["pid"] in os_pids) or ("opensnitch" in it["raw"].lower())]
+            if sni_owned and not os_sni and not grace:
+                add_issue(
+                    "opensnitch-sni-missing",
+                    "tray",
+                    "warn",
+                    "opensnitch-ui running without Waybar tray icon",
+                    f"opensnitch-ui (pid {next(iter(os_pids))}) is not registered in StatusNotifierWatcher.",
+                    log_source="opensnitch-ui.log",
+                )
+                record_check("opensnitch-ui", "tray", "warn", "not in SNI tray")
+            else:
+                record_check("opensnitch-ui", "tray", "ok", f"pid {next(iter(os_pids))} in tray")
+
+    # ------------------------------------------------------------------
+    # 4. Custom Daemons & Desktop Services (sysmenu-daemon, mako, battery-notify, etc.)
+    # ------------------------------------------------------------------
+    daemon_ok, daemon_note = ping_sysmenu_daemon()
+    unit_failed = False
+    if have_systemctl and os.path.exists(os.path.join(CONFIG_HOME, "systemd/user", UNIT)):
+        rc_uf, out_uf, _ = run_cmd(["systemctl", "--user", "is-failed", UNIT], timeout=1.0)
+        if rc_uf == 0 and out_uf == "failed":
+            unit_failed = True
+
+    if unit_failed or (not daemon_ok and not grace):
+        add_issue(
+            "sysmenu-daemon-unhealthy",
+            "daemon",
+            "error",
+            "sysmenu-daemon unresponsive or failed",
+            f"sysmenu-daemon check failed: {daemon_note}" + (" (systemd user unit is in 'failed' state)" if unit_failed else ""),
+            log_source="sysmenu-daemon.log",
+            fix_label="Restart sysmenu",
+            fix_cmd=[os.path.join(BIN_DIR, "sysmenu"), "restart"],
+        )
+        record_check("sysmenu-daemon", "daemon", "error", daemon_note)
+    else:
+        record_check("sysmenu-daemon", "daemon", "ok" if daemon_ok else "warn", daemon_note if daemon_ok else "starting")
+
+    # Tray state file drift check
+    tray_state_path = os.path.join(RUNTIME, "waybar-tray-open")
+    if os.path.isfile(tray_state_path):
+        try:
+            tstate = open(tray_state_path, "r", encoding="utf-8").read().strip()
+            if tstate == "1" and (not popup_wb or not daemon_ok) and not grace:
+                add_issue(
+                    "tray-state-stale",
+                    "tray",
+                    "warn",
+                    "Stale Waybar tray drawer state (waybar-tray-open=1)",
+                    "waybar-tray-open stays marked open while tray-popup or sysmenu-daemon is unavailable.",
+                    fix_label="Reset Tray State",
+                    fix_cmd=[os.path.join(BIN_DIR, "tray-drawer-toggle"), "close-quiet"],
+                )
+        except OSError:
+            pass
+
+    # Mako + D-Bus notification ownership check
+    if shutil.which("mako"):
+        mako_procs = find_procs(procs, comm="mako")
+        mako_pids = {p["pid"] for p in mako_procs}
+        if not mako_procs and not grace:
+            add_issue(
+                "mako-down",
+                "daemon",
+                "error",
+                "mako notification daemon is stopped",
+                "OSD (volume/brightness) and desktop notifications will fail because mako is not running.",
+                fix_label="Start mako",
+                fix_cmd=["sh", "-c", "nohup setsid mako >/dev/null 2>&1 </dev/null &"],
+            )
+            record_check("mako", "daemon", "error", "not running")
+        elif mako_procs:
+            notif_owned, notif_conn, _ = dbus_get_owner("--user", "org.freedesktop.Notifications")
+            notif_pid = dbus_get_pid("--user", notif_conn) if notif_owned else None
+            if notif_owned and notif_pid and notif_pid not in mako_pids:
+                add_issue(
+                    "mako-dbus-conflict",
+                    "daemon",
+                    "warn",
+                    "Notification D-Bus name owned by another process",
+                    f"org.freedesktop.Notifications is owned by PID {notif_pid} instead of mako (PID {next(iter(mako_pids))}).",
+                )
+                record_check("mako", "daemon", "warn", f"D-Bus conflict pid {notif_pid}")
+            else:
+                record_check("mako", "daemon", "ok", f"pid {next(iter(mako_pids))}")
+
+    # battery-notify (only if battery present & helper installed)
+    bat_script = os.path.join(BIN_DIR, "battery-notify")
+    if glob.glob("/sys/class/power_supply/BAT*") and os.path.exists(bat_script):
+        bn_procs = find_procs(procs, cmd_contains="battery-notify")
+        if not bn_procs and not grace:
+            add_issue(
+                "battery-notify-down",
+                "daemon",
+                "warn",
+                "battery-notify monitor is not running",
+                "Low-battery notification daemon (~/.local/bin/battery-notify) stopped.",
+                fix_label="Start battery-notify",
+                fix_cmd=["sh", "-c", f"nohup setsid '{bat_script}' >/dev/null 2>&1 </dev/null &"],
+            )
+            record_check("battery-notify", "daemon", "warn", "stopped")
+        elif bn_procs:
+            record_check("battery-notify", "daemon", "ok", f"pid {bn_procs[0]['pid']}")
+
+    if shutil.which("wl-paste") and shutil.which("cliphist"):
+        clip_procs = find_procs(procs, cmd_contains="cliphist store")
+        if not clip_procs and not grace:
+            add_issue(
+                "cliphist-watch-down",
+                "daemon",
+                "warn",
+                "Clipboard watcher (wl-paste --watch cliphist store) stopped",
+                "New copied items will not be saved to Super + V clipboard history.",
+                fix_label="Start Clipboard Watcher",
+                fix_cmd=["sh", "-c", "nohup setsid wl-paste --watch cliphist store >/dev/null 2>&1 </dev/null &"],
+            )
+            record_check("cliphist watcher", "daemon", "warn", "not running")
+        elif clip_procs:
+            record_check("cliphist watcher", "daemon", "ok", f"pid {clip_procs[0]['pid']}")
+
+    if have_systemctl:
+        _rc_pl, out_pl, _ = run_cmd(["systemctl", "--user", "list-unit-files", "hyprpolkitagent.service"], timeout=1.0)
+        if "hyprpolkitagent.service" in out_pl:
+            _rc_pa, state_pa, _ = run_cmd(["systemctl", "--user", "is-active", "hyprpolkitagent"], timeout=1.0)
+            if state_pa in ("failed", "inactive") and not grace:
+                add_issue(
+                    "hyprpolkitagent-down",
+                    "desktop",
+                    "warn",
+                    f"hyprpolkitagent is {state_pa}",
+                    "Authentication prompts (gufw, GParted, polkit dialogs) may fail without hyprpolkitagent.",
+                    log_source="hyprpolkitagent.service",
+                    fix_label="Start hyprpolkitagent",
+                    fix_cmd=["systemctl", "--user", "start", "hyprpolkitagent"],
+                )
+                record_check("hyprpolkitagent", "desktop", "warn", state_pa)
+            else:
+                record_check("hyprpolkitagent", "desktop", "ok", state_pa or "active")
+
+    # ------------------------------------------------------------------
+    # 5. Config Files & Project Integrity Checks (Silent Misconfig Catcher)
+    # ------------------------------------------------------------------
+    hypr_lua = os.path.join(CONFIG_HOME, "hypr", "hyprland.lua")
+    if not os.path.isfile(hypr_lua) or os.path.getsize(hypr_lua) == 0:
+        add_issue(
+            "hyprland-lua-missing",
+            "config",
+            "error",
+            "hyprland.lua missing or empty",
+            f"Expected Hyprland 0.55 Lua config at {hypr_lua}.",
+        )
+        record_check("hyprland.lua", "config", "error", "missing")
+    else:
+        hypr_errs = ""
+        if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and shutil.which("hyprctl"):
+            rc_hc, out_hc, err_hc = run_cmd(["hyprctl", "configerrors"], timeout=1.2)
+            cand = out_hc or err_hc
+            if rc_hc == 0 and cand and cand.lower() not in ("ok", "none", "no errors") and "unknown request" not in cand.lower():
+                hypr_errs = cand
+        if hypr_errs:
+            add_issue(
+                "hyprland-config-errors",
+                "config",
+                "error",
+                "Hyprland reported active config errors",
+                hypr_errs.splitlines()[0],
+                details=hypr_errs,
+                log_source="hyprctl configerrors",
+            )
+            record_check("hyprland.lua", "config", "error", "active compositor errors")
+        else:
+            record_check("hyprland.lua", "config", "ok", "present & clean")
+
+    for wb_name in ("config.jsonc", "tray-popup.jsonc"):
+        wb_path = os.path.join(CONFIG_HOME, "waybar", wb_name)
+        if not os.path.isfile(wb_path):
+            add_issue(
+                f"waybar-{wb_name}-missing",
+                "config",
+                "error",
+                f"Waybar {wb_name} missing",
+                f"Expected installed Waybar file at {wb_path}.",
+            )
+            record_check(f"waybar/{wb_name}", "config", "error", "missing")
+        else:
+            try:
+                parsed = json.loads(strip_jsonc(open(wb_path, "r", encoding="utf-8", errors="replace").read()))
+                if not isinstance(parsed, dict):
+                    raise ValueError("top-level JSON must be an object")
+                record_check(f"waybar/{wb_name}", "config", "ok", "valid JSONC")
+            except Exception as exc:
+                add_issue(
+                    f"waybar-{wb_name}-invalid",
+                    "config",
+                    "error",
+                    f"Syntax error in waybar/{wb_name}",
+                    f"Waybar config failed JSONC validation silently: {exc}",
+                    details=str(exc),
+                )
+                record_check(f"waybar/{wb_name}", "config", "error", f"invalid ({exc})")
+
+    # sysmenu style vs hyprland.lua blur consistency
+    menu_style, menu_style_note = read_menu_style()
+    if menu_style is None or menu_style_note != "ok":
+        add_issue(
+            "sysmenu-style-invalid",
+            "config",
+            "warn",
+            f"sysmenu style config issue ({menu_style_note})",
+            f"Check {os.path.join(CONFIG_HOME, 'sysmenu/style')} (expected: glass, tinted, solid, or original).",
+        )
+        record_check("sysmenu style sync", "config", "warn", menu_style_note)
+    elif os.path.isfile(hypr_lua):
+        try:
+            lua_src = open(hypr_lua, "r", encoding="utf-8", errors="replace").read()
+            sm_rules = [ln for ln in lua_src.splitlines() if "namespace = \"sysmenu-" in ln and "backdrop" not in ln]
+            has_blur = any("blur = true" in ln for ln in sm_rules)
+            wants_blur = menu_style in ("glass", "tinted")
+            if sm_rules and has_blur != wants_blur:
+                add_issue(
+                    "sysmenu-blur-drift",
+                    "config",
+                    "warn",
+                    f"MENU_STYLE={menu_style} out of sync with hyprland.lua blur rules",
+                    f"sysmenu/style is {menu_style!r} (expects blur={wants_blur}), but hyprland.lua has blur={has_blur}.",
+                    fix_label=f"Sync Style ({menu_style})",
+                    fix_cmd=[os.path.join(BIN_DIR, "sysmenu"), "style", menu_style],
+                )
+                record_check("sysmenu style sync", "config", "warn", f"blur mismatch ({menu_style})")
+            else:
+                record_check("sysmenu style sync", "config", "ok", menu_style)
+        except OSError:
+            pass
+
+    # Silent sed failure check on qt5ct / qt6ct
+    for qt_rel in ("qt6ct/qt6ct.conf", "qt5ct/qt5ct.conf"):
+        qt_path = os.path.join(CONFIG_HOME, qt_rel)
+        if os.path.isfile(qt_path):
+            try:
+                qt_txt = open(qt_path, "r", encoding="utf-8", errors="replace").read()
+                if "__HOME__" in qt_txt:
+                    add_issue(
+                        f"{qt_rel}-unexpanded",
+                        "config",
+                        "warn",
+                        f"Unexpanded __HOME__ placeholder in {qt_rel}",
+                        f"{qt_path} still contains literal '__HOME__' instead of {HOME}, breaking Qt color palette path.",
+                    )
+            except OSError:
+                pass
+
+    # Key config files existence check
+    required_cfgs = [
+        ("xdg-desktop-portal", os.path.join(CONFIG_HOME, "xdg-desktop-portal", "hyprland-portals.conf")),
+        ("mako config", os.path.join(CONFIG_HOME, "mako", "config")),
+        ("waybar style.css", os.path.join(CONFIG_HOME, "waybar", "style.css")),
+        ("waybar tray-popup.css", os.path.join(CONFIG_HOME, "waybar", "tray-popup.css")),
+    ]
+    missing_cfgs = [label for label, p in required_cfgs if not os.path.isfile(p)]
+    if missing_cfgs:
+        add_issue(
+            "project-configs-missing",
+            "config",
+            "warn",
+            f"Missing project config file(s): {', '.join(missing_cfgs)}",
+            "Some installed config files expected by the desktop shell are absent from ~/.config.",
+        )
+        record_check("Core configs", "config", "warn", f"missing: {', '.join(missing_cfgs)}")
+    else:
+        record_check("Core configs", "config", "ok", "all present")
+
+    # systemd --user activation environment sync check
+    if have_systemctl and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+        rc_env, out_env, _ = run_cmd(["systemctl", "--user", "show-environment"], timeout=1.0)
+        if rc_env == 0:
+            env_map = {}
+            for ln in out_env.splitlines():
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    env_map[k] = v
+            cur_wl = os.environ.get("WAYLAND_DISPLAY", "")
+            cur_sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+            if (cur_wl and env_map.get("WAYLAND_DISPLAY") != cur_wl) or (cur_sig and env_map.get("HYPRLAND_INSTANCE_SIGNATURE") != cur_sig):
+                if not grace:
+                    add_issue(
+                        "systemd-env-drift",
+                        "desktop",
+                        "warn",
+                        "systemd --user environment out of sync with live Hyprland session",
+                        (
+                            f"systemd --user has WAYLAND_DISPLAY={env_map.get('WAYLAND_DISPLAY')!r} "
+                            f"(live {cur_wl!r}); user services & D-Bus activation may target an old/missing display."
+                        ),
+                        fix_label="Sync Environment",
+                        fix_cmd=[
+                            "systemctl", "--user", "import-environment",
+                            "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "XDG_CURRENT_DESKTOP",
+                            "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE", "DBUS_SESSION_BUS_ADDRESS", "DISPLAY",
+                        ],
+                    )
+                    record_check("systemd --user env", "desktop", "warn", "display/signature mismatch")
+            else:
+                record_check("systemd --user env", "desktop", "ok", "synced")
+
+    # ------------------------------------------------------------------
+    # 6. Scoped Project Logs (strictly filtered to repo components)
+    # ------------------------------------------------------------------
+    logs: list[dict] = []
+    if include_logs:
+        for fname, label in (
+            ("blueman-applet.log", "blueman-applet"),
+            ("tray-launch.log", "rice-tray-start"),
+            ("udiskie.log", "udiskie"),
+            ("opensnitch-ui.log", "opensnitch-ui"),
+        ):
+            fpath = os.path.join(LOG_DIR, fname)
+            lines = read_tail(fpath, 40)
+            if lines:
+                logs.append({"name": fname, "label": label, "path": fpath, "lines": lines})
+
+        sm_log = os.path.join(RUNTIME, "sysmenu-daemon.log")
+        sm_lines = read_tail(sm_log, 40)
+        if sm_lines:
+            logs.append({"name": "sysmenu-daemon.log", "label": "sysmenu-daemon", "path": sm_log, "lines": sm_lines})
+
+        if have_systemctl and shutil.which("journalctl"):
+            rc_j, out_j, _ = run_cmd(["journalctl", "--user", "-u", UNIT, "-n", "25", "--no-pager"], timeout=1.5)
+            if rc_j == 0 and out_j and "-- No entries --" not in out_j:
+                logs.append({"name": UNIT, "label": "systemd sysmenu.service", "path": f"journalctl --user -u {UNIT}", "lines": out_j.splitlines()})
+
+            issue_ids = {it["id"] for it in issues}
+            if issue_ids & {"bluetooth-service-down", "blueman-not-running", "blueman-sni-missing"}:
+                rc_b, out_b, _ = run_cmd(["journalctl", "-u", "bluetooth.service", "-n", "20", "--no-pager"], timeout=1.5)
+                if rc_b == 0 and out_b and "-- No entries --" not in out_b:
+                    logs.append({"name": "bluetooth.service", "label": "bluetooth.service (BlueZ)", "path": "journalctl -u bluetooth.service", "lines": out_b.splitlines()})
+
+            if "hyprpolkitagent-down" in issue_ids:
+                rc_p, out_p, _ = run_cmd(["journalctl", "--user", "-u", "hyprpolkitagent", "-n", "15", "--no-pager"], timeout=1.5)
+                if rc_p == 0 and out_p and "-- No entries --" not in out_p:
+                    logs.append({"name": "hyprpolkitagent.service", "label": "hyprpolkitagent", "path": "journalctl --user -u hyprpolkitagent", "lines": out_p.splitlines()})
+
+            if "hyprland-config-errors" in issue_ids:
+                for it in issues:
+                    if it["id"] == "hyprland-config-errors" and it["details"]:
+                        logs.append({"name": "hyprctl configerrors", "label": "Hyprland configerrors", "path": "hyprctl configerrors", "lines": it["details"].splitlines()})
+
+    err_count = sum(1 for i in issues if i["severity"] == "error")
+    warn_count = sum(1 for i in issues if i["severity"] != "error")
+    status = "error" if err_count > 0 else ("warning" if warn_count > 0 else "ok")
+
+    return {
+        "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "status": status,
+        "error_count": err_count,
+        "warning_count": warn_count,
+        "total_issues": len(issues),
+        "startup_grace": grace,
+        "issues": issues,
+        "checks": checks,
+        "logs": logs,
+        "sni_items": sni_items,
+    }
+
+
+def format_waybar_json(report: dict) -> dict:
+    issues = report["issues"]
+    if not issues:
+        return {"text": "", "class": "hidden", "tooltip": ""}
+
+    err_n = report["error_count"]
+    warn_n = report["warning_count"]
+    parts = []
+    if err_n:
+        parts.append(f"{err_n} error" + ("s" if err_n != 1 else ""))
+    if warn_n:
+        parts.append(f"{warn_n} warning" + ("s" if warn_n != 1 else ""))
+    header = f"Desktop Diagnostics ({', '.join(parts)})"
+    lines = [header]
+    for it in issues[:5]:
+        tag = "ERR" if it["severity"] == "error" else "WARN"
+        lines.append(f"[{tag}] {it['title']}")
+    if len(issues) > 5:
+        lines.append(f"...and {len(issues) - 5} more")
+    lines.append("Left-click: view logs  |  Right-click: re-check")
+
+    return {
+        "text": "i",
+        "class": "error" if err_n > 0 else "warning",
+        "tooltip": "\n".join(lines),
+    }
+
+
+def format_text_report(report: dict) -> str:
+    out: list[str] = []
+    out.append(f"=== T480 Hyprland Project Diagnostics ({report['timestamp']}) ===")
+    out.append(f"Status: {report['status'].upper()} ({report['error_count']} error(s), {report['warning_count']} warning(s))")
+    out.append("")
+    if report["issues"]:
+        out.append("-- Detected Issues (Project-Scoped) --")
+        for idx, it in enumerate(report["issues"], 1):
+            out.append(f"{idx}. [{it['severity'].upper()} | {it['category']}] {it['title']}")
+            out.append(f"   Cause: {it['cause']}")
+            if it["details"]:
+                for dln in it["details"].splitlines():
+                    out.append(f"   | {dln}")
+            if it["log_source"]:
+                out.append(f"   Log source: {it['log_source']}")
+        out.append("")
+    else:
+        out.append("All project health checks are clean.")
+        out.append("")
+
+    out.append("-- Active Probes --")
+    for chk in report["checks"]:
+        out.append(f"  [{chk['status'].upper():<5}] {chk['name']:<26} {chk['detail']}")
+
+    if report["sni_items"]:
+        out.append("")
+        out.append("-- Waybar StatusNotifierWatcher Tray Items --")
+        for it in report["sni_items"]:
+            out.append(f"  {it['raw']} (pid={it['pid']})")
+
+    if report["logs"]:
+        out.append("")
+        out.append("-- Project-Scoped Logs --")
+        for lg in report["logs"]:
+            out.append(f"=== {lg['label']} ({lg['path']}) ===")
+            out.extend(lg["lines"])
+    return "\n".join(out)
+
+
+def sig_caught(pid: int, sig_num: int) -> bool:
+    if not (1 <= sig_num <= 62):
+        return False
+    try:
+        with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("SigCgt:"):
+                    mask = int(line.split(":", 1)[1].strip(), 16)
+                    return (mask & (1 << (sig_num - 1))) != 0
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def signal_waybar_health() -> None:
+    sig_num = int(signal.SIGRTMIN) + RTMIN_SIGNAL_OFFSET
+    procs = list_user_procs()
+    for p in find_procs(procs, comm="waybar", exclude_contains="tray-popup.jsonc"):
+        if sig_caught(p["pid"], sig_num):
+            try:
+                os.kill(p["pid"], sig_num)
+            except OSError:
+                pass
+
+
+def main(argv: list[str]) -> int:
+    cmd = argv[1] if len(argv) > 1 else "waybar"
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if cmd == "--signal":
+        signal_waybar_health()
+        return 0
+    if cmd == "waybar":
+        rep = collect_health(include_logs=False)
+        print(json.dumps(format_waybar_json(rep), ensure_ascii=False))
+        return 0
+    if cmd == "json":
+        rep = collect_health(include_logs=True)
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+        return 0
+    if cmd == "report":
+        rep = collect_health(include_logs=True)
+        print(format_text_report(rep))
+        return 0 if rep["error_count"] == 0 else 1
+
+    print(f"Unknown subcommand: {cmd} (expected: waybar | json | report | --signal)", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

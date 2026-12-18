@@ -16,7 +16,7 @@ A plain-language reference explaining **every component** in this codebase, what
 | Compositor | Hyprland Lua config, idle, lock screen & XDG portal prefs | `config/hypr/{hyprland.lua,hypridle.conf,hyprlock.conf}`, `config/xdg-desktop-portal/hyprland-portals.conf` |
 | System Menus | Unified GTK4 daemon + coordinator + overlays | `bin/sysmenu-daemon` |
 | Menu Control | Controller, systemd watchdog & client shims | `bin/sysmenu`, `config/systemd/user/sysmenu.service`, `bin/{clipboard,power-menu,keybinds,alttab,screenshot}` |
-| Status Bar | Floating Waybar + `...` expandable tray drawer | `config/waybar/{rounded,flush}/*`, `config/waybar/tray-popup.css`, `bin/tray-drawer-toggle` |
+| Status Bar | Floating Waybar + `...` expandable tray drawer + `i` health alert | `config/waybar/{rounded,flush}/*`, `config/waybar/tray-popup.css`, `bin/{tray-drawer-toggle,waybar-open,rice-tray-start,rice-health,rice-health-ui}` |
 | Alerts & Media | Notifications, volume/brightness OSD, battery, recording | `config/mako/config`, `bin/{osd,battery-notify,rec-toggle}` |
 | Term & Files | Translucent terminal, Thunar Open Terminal Here & dmenu fallback | `config/kitty/kitty.conf`, `config/Thunar/uca.xml`, `config/xfce4/helpers.rc`, `config/fuzzel/fuzzel.ini` |
 | Boot & Login | Plymouth Takkun splash & unified Mocha login card | `bin/apply-bootsplash`, `bin/apply-greeter`, `config/greetd/*` |
@@ -86,11 +86,13 @@ A plain-language reference explaining **every component** in this codebase, what
 
 ## 5. Waybar & Expandable Tray Drawer
 
-- **Files:** `config/waybar/{rounded,flush}/config.jsonc`, `config/waybar/{rounded,flush}/style.css`, `config/waybar/{rounded,flush}/tray-popup.jsonc`, `config/waybar/tray-popup.css`, `bin/tray-drawer-toggle`
-- **What it does:** Renders a single top status bar with minimal visual clutter while still keeping background tray icons accessible.
+- **Files:** `config/waybar/{rounded,flush}/config.jsonc`, `config/waybar/{rounded,flush}/style.css`, `config/waybar/{rounded,flush}/tray-popup.jsonc`, `config/waybar/tray-popup.css`, `bin/{tray-drawer-toggle,waybar-open,rice-tray-start,rice-health,rice-health-ui}`
+- **What it does:** Renders a single top status bar with minimal visual clutter while still keeping background tray icons accessible and surfacing silent desktop/config/tray failures.
 - **How it works:**
   - **Main bar (`rounded` default, or `flush`):** Shows workspaces (`1 2 ...`) + active window title on the left, clock centered, and text readouts (`VOL`, `LUX`, `WIFI`, `CPU`, `RAM`, `B0`, `B1`, `...`) on the right. Clicking `WIFI` opens `nm-connection-editor` (no separate `nm-applet` needed).
-  - **Tray drawer (`tray-popup.jsonc`):** Runs as a second hidden Waybar instance (`start_hidden: true`) holding `udiskie`, `blueman-applet`, and `opensnitch-ui`.
+  - **Tray drawer (`tray-popup.jsonc`):** Runs as a second hidden Waybar instance (`start_hidden: true`) holding `udiskie`, `blueman-applet`, and `opensnitch-ui`, launched cleanly during `sysmenu start` ahead of blocking on `sysmenu-daemon`.
+  - **Ordered tray startup (`bin/rice-tray-start`):** Waits for `dbus-update-activation-environment`, `org.kde.StatusNotifierWatcher`, and activating `bluetooth.service` before starting `blueman-applet`, `udiskie --tray`, and `opensnitch-ui` once (no restart loops that hide crashes), logging stdout/stderr and exit codes to `$XDG_RUNTIME_DIR/rice-logs/`.
+  - **Project-scoped `i` health indicator (`custom/tray-health`, `bin/rice-health`, `bin/rice-health-ui`):** Completely hidden (zero-width) when healthy; appears next to `...` only when an active probe catches an error/warning scoped to project configs (`hyprland.lua`, Waybar JSONC, `sysmenu/style`, `qt6ct`), custom daemons (`sysmenu-daemon`, `mako`, `battery-notify`, `cliphist`), or silent tray failures (e.g. `blueman-applet` exited or running without registering in `RegisteredStatusNotifierItems`). Clicking `i` opens the standalone Catppuccin Mocha GTK4 diagnostics & scoped-logs viewer (`rice-health-ui`).
   - **Toggle flow (`bin/tray-drawer-toggle`):** Clicking `...` updates `$XDG_RUNTIME_DIR/waybar-tray-open`, sends `SIGUSR1` to toggle visibility of the `tray-popup` Waybar, asks `sysmenu-daemon` to show/hide `TrayBackdropPanel`, and signals `SIGRTMIN+9` so the `...` button updates its highlight state.
 
 ---

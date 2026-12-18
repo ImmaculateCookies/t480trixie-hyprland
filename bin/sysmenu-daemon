@@ -269,6 +269,92 @@ def wayland_socket_alive():
         return False
 
 
+TRAY_BAR_WINDOW_CLASS_RE = re.compile(
+    r"^(?:opensnitch[_-]ui|\.?blueman-(?:manager|adapters|services|assistant|sendto)(?:-wrapped)?|udiskie|nm-connection-editor|(?:org\.pulseaudio\.)?pavucontrol|gufw(?:\.py)?)$",
+    re.IGNORECASE,
+)
+OPENSNITCH_PROMPT_TITLE_RE = re.compile(r"^OpenSnitch(?: v[0-9.]+)?$")
+
+
+def _norm_hex_addr(raw):
+    s = str(raw or "").strip().lower()
+    if not s:
+        return ""
+    return s if s.startswith("0x") else f"0x{s}"
+
+
+def is_tray_or_bar_utility_window(cls_name, title=""):
+    c = str(cls_name or "").strip()
+    if not c or not TRAY_BAR_WINDOW_CLASS_RE.match(c):
+        return False
+    if re.match(r"^opensnitch[_-]ui$", c, re.IGNORECASE) and OPENSNITCH_PROMPT_TITLE_RE.match(str(title or "").strip()):
+        return False
+    return True
+
+
+def follow_active_workspace_for_window(addr, cls_hint=None, title_hint=""):
+    norm_addr = _norm_hex_addr(addr)
+    if not norm_addr:
+        return False
+    if cls_hint is not None and not is_tray_or_bar_utility_window(cls_hint, title_hint):
+        return False
+    try:
+        ws_raw = subprocess.check_output(["hyprctl", "-j", "activeworkspace"], text=True, timeout=1.5)
+        active_ws = json.loads(ws_raw)
+        active_id = active_ws.get("id")
+        if not isinstance(active_id, int):
+            return False
+
+        clients_raw = subprocess.check_output(["hyprctl", "-j", "clients"], text=True, timeout=1.5)
+        clients = json.loads(clients_raw)
+        if not isinstance(clients, list):
+            return False
+    except Exception:
+        return False
+
+    target_client = None
+    for client in clients:
+        if isinstance(client, dict) and _norm_hex_addr(client.get("address")) == norm_addr:
+            target_client = client
+            break
+    if not target_client or target_client.get("pinned"):
+        return False
+
+    cls = target_client.get("class") or target_client.get("initialClass") or cls_hint or ""
+    title = target_client.get("title") or target_client.get("initialTitle") or title_hint or ""
+    if not is_tray_or_bar_utility_window(cls, title):
+        return False
+
+    win_ws_id = (target_client.get("workspace") or {}).get("id")
+    if win_ws_id is None or win_ws_id == active_id:
+        return False
+
+    target = f"address:{norm_addr}"
+    subprocess.run(
+        ["hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = {active_id}, window = "{target}", follow = false }})'],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=1.5,
+        check=False,
+    )
+    if target_client.get("floating"):
+        subprocess.run(
+            ["hyprctl", "dispatch", f'hl.dsp.window.center({{ window = "{target}" }})'],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+            check=False,
+        )
+    subprocess.run(
+        ["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "{target}" }})'],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=1.5,
+        check=False,
+    )
+    return True
+
+
 def start_hypr_socket_watcher(should_dismiss, on_dismiss, on_compositor_gone, stop_event):
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "").strip()
     sock_path = ""
@@ -324,6 +410,26 @@ def start_hypr_socket_watcher(should_dismiss, on_dismiss, on_compositor_gone, st
                             line, buf = buf.split("\n", 1)
                             if line.startswith(dismiss_prefixes) and should_dismiss():
                                 on_dismiss()
+                            if line.startswith("openwindow>>"):
+                                parts = line[12:].split(",", 3)
+                                if len(parts) >= 3:
+                                    ow_addr = parts[0]
+                                    ow_cls = parts[2]
+                                    ow_title = parts[3] if len(parts) > 3 else ""
+                                    if is_tray_or_bar_utility_window(ow_cls, ow_title):
+                                        threading.Thread(
+                                            target=follow_active_workspace_for_window,
+                                            args=(ow_addr, ow_cls, ow_title),
+                                            daemon=True,
+                                        ).start()
+                            elif line.startswith("urgent>>") and (time.monotonic() - started_at >= 3.0):
+                                urg_addr = line[8:].strip()
+                                if urg_addr:
+                                    threading.Thread(
+                                        target=follow_active_workspace_for_window,
+                                        args=(urg_addr,),
+                                        daemon=True,
+                                    ).start()
                 if ever_connected and not stop_event.is_set():
                     on_compositor_gone()
                     return

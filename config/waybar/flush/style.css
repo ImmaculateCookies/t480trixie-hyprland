@@ -115,6 +115,39 @@ window#waybar.empty #window {
 #battery.bat1 { padding-left: 4px; padding-right: 8px; }
 #battery.warning { color: #f9e2af; }
 #battery.critical { color: #f38ba8; }
+#custom-tray-health {
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  font-weight: bold;
+}
+#custom-tray-health.hidden {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 0px;
+  color: transparent;
+  background: transparent;
+  border: none;
+  opacity: 0;
+}
+#custom-tray-health.error {
+  color: #f38ba8;
+  background: rgba(243, 139, 168, 0.16);
+  padding: 0 9px;
+}
+#custom-tray-health.error:hover {
+  background: rgba(243, 139, 168, 0.28);
+}
+#custom-tray-health.warning {
+  color: #f9e2af;
+  background: rgba(249, 226, 175, 0.14);
+  padding: 0 9px;
+}
+#custom-tray-health.warning:hover {
+  background: rgba(249, 226, 175, 0.24);
+}
 #custom-tray-toggle {
   color: #a6adc8;
   background: transparent;

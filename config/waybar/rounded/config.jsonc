@@ -9,7 +9,7 @@
   "spacing": 0,
   "modules-left": ["hyprland/workspaces", "hyprland/window"],
   "modules-center": ["clock"],
-  "modules-right": ["pulseaudio", "backlight", "network", "cpu", "memory", "battery#bat0", "battery#bat1", "custom/tray-toggle"],
+  "modules-right": ["pulseaudio", "backlight", "network", "cpu", "memory", "battery#bat0", "battery#bat1", "custom/tray-health", "custom/tray-toggle"],
   "hyprland/workspaces": {
     "format": "{id}",
     "sort-by": "id",
@@ -19,13 +19,22 @@
   },
   "hyprland/window": { "max-length": 40 },
   "clock": { "format": "{:%a %d %b  %H:%M}", "tooltip-format": "{:%Y-%m-%d}" },
-  "pulseaudio": { "format": "VOL {volume}%", "format-muted": "MUTE", "on-click": "pavucontrol" },
+  "pulseaudio": { "format": "VOL {volume}%", "format-muted": "MUTE", "on-click": "$HOME/.local/bin/waybar-open '^(org\\.pulseaudio\\.pavucontrol|pavucontrol)$' pavucontrol" },
   "backlight": { "format": "LUX {percent}%" },
-  "network": { "format-wifi": "WIFI {signalStrength}%", "format-ethernet": "ETH", "format-disconnected": "OFFLINE", "tooltip-format": "{essid} {ipaddr}", "on-click": "nm-connection-editor" },
+  "network": { "format-wifi": "WIFI {signalStrength}%", "format-ethernet": "ETH", "format-disconnected": "OFFLINE", "tooltip-format": "{essid} {ipaddr}", "on-click": "$HOME/.local/bin/waybar-open '^(nm-connection-editor)$' nm-connection-editor" },
   "cpu": { "format": "CPU {usage}%", "on-click": "kitty btop" },
   "memory": { "format": "RAM {percentage}%" },
   "battery#bat0": { "bat": "BAT0", "format": "B0 {capacity}%", "states": { "warning": 30, "critical": 15 } },
   "battery#bat1": { "bat": "BAT1", "format": "B1 {capacity}%", "states": { "warning": 30, "critical": 15 } },
+  "custom/tray-health": {
+    "exec": "$HOME/.local/bin/rice-health waybar",
+    "return-type": "json",
+    "interval": 15,
+    "signal": 10,
+    "tooltip": true,
+    "on-click": "$HOME/.local/bin/rice-health-ui",
+    "on-click-right": "$HOME/.local/bin/rice-health --signal"
+  },
   "custom/tray-toggle": {
     "exec": "$HOME/.local/bin/tray-drawer-toggle status",
     "return-type": "json",

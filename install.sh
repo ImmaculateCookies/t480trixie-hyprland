@@ -258,8 +258,8 @@ if [ "$SELECT_INTERACTIVE" = "1" ]; then
 fi
 
 # Detect local clone when invoked from disk (safe when piped via curl | bash)
-SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 RICE_LOCAL_DIR=""
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 if [ "$RICE_REMOTE" != "1" ] && [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
     _candidate="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
     if [ -f "$_candidate/lib/common.sh" ] && [ -d "$_candidate/config" ] && [ -d "$_candidate/bin" ]; then

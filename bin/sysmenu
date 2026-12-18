@@ -434,10 +434,11 @@ case "$cmd" in
         fi
         ;;
     start)
-        start_daemon_only
-        ensure_mako
         ensure_tray_popup
+        ensure_mako
+        start_daemon_only
         wait_for_fifo 40 || true
+        [ -x "$BIN_DIR/rice-health" ] && "$BIN_DIR/rice-health" --signal >/dev/null 2>&1 || true
         ;;
     stop)
         reset_submap
@@ -470,12 +471,14 @@ case "$cmd" in
         if wait_for_fifo 100; then
             echo "sysmenu: restarted cleanly (open Hyprland windows untouched)."
             show_status
+            [ -x "$BIN_DIR/rice-health" ] && "$BIN_DIR/rice-health" --signal >/dev/null 2>&1 || true
             if [ "$want_notify" -eq 1 ]; then
                 sleep 0.15
                 notify_msg "System menus reset" "Daemon, notifications, and tray restarted cleanly"
             fi
         else
             echo "sysmenu: daemon failed to start. Check logs with 'sysmenu logs'." >&2
+            [ -x "$BIN_DIR/rice-health" ] && "$BIN_DIR/rice-health" --signal >/dev/null 2>&1 || true
             [ "$want_notify" -eq 1 ] && notify_msg -u critical "System menus reset failed" "Run 'sysmenu logs' in a terminal"
             exit 1
         fi

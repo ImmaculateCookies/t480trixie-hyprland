@@ -183,7 +183,11 @@ run_component() {
                 keybinds \
                 power-menu \
                 alttab \
-                tray-drawer-toggle; do
+                tray-drawer-toggle \
+                waybar-open \
+                rice-tray-start \
+                rice-health \
+                rice-health-ui; do
                 install_bin "bin/$script_name"
             done
             rm -f \

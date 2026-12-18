@@ -180,6 +180,11 @@ Add an entry whenever a subtle bug or regression happens so future sessions can 
 - **Root cause:** Real dialogs use a header bar, where the entry is outside the `filechooser` node; only the bottom-button layout was rendered.
 - **Rule added:** Render both `use_header_bar=0` and `=1` when changing file chooser CSS.
 
+### 2026-12-18 — Post-Reboot Missing Bluetooth Tray Icon (`StatusNotifierWatcher` Race & Silent SNI Drop)
+- **What happened:** `blueman-applet` appeared after running `install.sh` inside a live desktop, yet vanished from Waybar's tray after `sudo reboot`.
+- **Root cause:** `hyprland.lua` spawned `blueman-applet` at `t=0ms` in parallel with `sysmenu start` (which blocked waiting on `sysmenu-daemon` before calling `ensure_tray_popup`), while `tray-popup` Waybar—the only instance hosting `tray` / `org.kde.StatusNotifierWatcher`—was not registered on D-Bus yet, and no stdout/stderr logging or D-Bus `RegisteredStatusNotifierItems` check existed to catch silent non-registration or crashes.
+- **Rule added:** Start `ensure_tray_popup` & `ensure_mako` *before* `start_daemon_only` in `bin/sysmenu start`; launch tray applets via `bin/rice-tray-start` after `dbus-update-activation-environment`, `org.kde.StatusNotifierWatcher`, and activating `bluetooth.service` settle (single launch with `$XDG_RUNTIME_DIR/rice-logs/*.log`, zero blind restart loops); surface silent/explicit project errors strictly via `custom/tray-health` (`bin/rice-health`, checking `SigCgt` before `SIGRTMIN+10`) + `bin/rice-health-ui`.
+
 <!--
 Template for future sessions:
 ### YYYY-MM-DD — Short Description of Mistake

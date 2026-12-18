@@ -20,15 +20,14 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE && systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("sh -c 'rt=\"${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}\"; mkdir -p \"$rt/rice-logs\"; date +%s > \"$rt/rice-session-start\"; printf \"init\\n\" > \"$rt/rice-tray-starting\"; printf \"0\\n\" > \"$rt/waybar-tray-open\"'")
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS DISPLAY && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS DISPLAY && systemctl --user start hyprpolkitagent")
     hl.exec_cmd("waybar")
-    hl.exec_cmd("sh -c 'mkdir -p \"${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}\"; printf \"0\\n\" > \"${XDG_RUNTIME_DIR:-/tmp/sysmenu-$(id -u)}/waybar-tray-open\"; exec \"$HOME/.local/bin/sysmenu\" start'")
+    hl.exec_cmd("sh -c 'exec \"$HOME/.local/bin/sysmenu\" start'")
     hl.exec_cmd("hypridle")
-    hl.exec_cmd("blueman-applet")
-    hl.exec_cmd("udiskie --tray")
+    hl.exec_cmd("sh -c 'exec \"$HOME/.local/bin/rice-tray-start\"'")
     hl.exec_cmd("sh -c '$HOME/.local/bin/apply-theme'")
     hl.exec_cmd("sh -c '$HOME/.local/bin/battery-notify'")
-    hl.exec_cmd("sh -c 'command -v opensnitch-ui >/dev/null 2>&1 && ! pgrep -u \"$(id -un)\" -f \"[b]in/opensnitch-ui\" >/dev/null 2>&1 && sleep 2 && exec env QT_QPA_PLATFORMTHEME=qt5ct opensnitch-ui'")
     hl.exec_cmd("wl-paste --watch cliphist store")
     hl.exec_cmd("sh -c 'if [ -f ~/Pictures/wall.png ]; then exec swaybg -i ~/Pictures/wall.png -m fit -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpg ]; then exec swaybg -i ~/Pictures/wall.jpg -m fill -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.jpeg ]; then exec swaybg -i ~/Pictures/wall.jpeg -m fill -c \"#1e1e2e\"; elif [ -f ~/Pictures/wall.webp ]; then exec swaybg -i ~/Pictures/wall.webp -m fill -c \"#1e1e2e\"; else exec swaybg -c \"#1e1e2e\"; fi'")
 end)
@@ -74,6 +73,8 @@ hl.layer_rule({ match = { namespace = "sysmenu-screenshot" }, no_anim = true, bl
 hl.layer_rule({ match = { namespace = "sysmenu-alttab" }, no_anim = true, blur = true, ignore_alpha = 0.45 })
 hl.layer_rule({ match = { namespace = "sysmenu-clipboard" }, no_anim = true, blur = true, ignore_alpha = 0.45 })
 hl.layer_rule({ match = { namespace = "sysmenu-tray-backdrop" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "rice-health-backdrop" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "rice-health-ui" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "selection" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "waybar" }, no_anim = true })
 
@@ -189,12 +190,14 @@ hl.window_rule({
 hl.window_rule({ name = "gufw-float", match = { class = "^(gufw(\\.py)?|Gufw)$" }, float = true, center = true, max_size = { 1080, 740 } })
 hl.window_rule({ name = "nm-editor-float", match = { class = "^(nm-connection-editor)$" }, float = true, center = true, max_size = { 1080, 740 } })
 hl.window_rule({ name = "pavucontrol-float", match = { class = "^(org\\.pulseaudio\\.pavucontrol|pavucontrol)$" }, float = true, center = true, max_size = { 1080, 740 } })
-hl.window_rule({ name = "blueman-float", match = { class = "^(blueman-manager|\\.blueman-manager-wrapped)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "blueman-float", match = { class = "^(\\.?blueman-(manager|adapters|services|assistant|sendto)(-wrapped)?)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "udiskie-float", match = { class = "^(udiskie)$" }, float = true, center = true, max_size = { 1080, 740 } })
 hl.window_rule({ name = "qtct-float", match = { class = "^(qt5ct|qt6ct)$" }, float = true, center = true, max_size = { 1080, 740 } })
+hl.window_rule({ name = "rice-health-float", match = { class = "^(org\\.t480rice\\.HealthViewer)$" }, float = true, center = true, max_size = { 1080, 740 } })
 
 -- OpenSnitch (Qt5 UI, class "opensnitch_ui" or "opensnitch-ui"): placed AFTER generic modal rules
 -- so explicit center = false + top-right move overrides center = true cleanly.
-hl.window_rule({ name = "opensnitch-float", match = { class = "^(opensnitch[_-]ui)$" }, float = true })
+hl.window_rule({ name = "opensnitch-float", match = { class = "^(opensnitch[_-]ui)$" }, float = true, center = true, max_size = { 1080, 740 } })
 -- The connection prompt (title "OpenSnitch"): keep its own compact size, park it
 -- top-right under waybar and show it on every workspace. The stats window
 -- ("OpenSnitch Network Statistics") does not match and just floats normally.

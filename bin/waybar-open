@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Launch a Waybar utility or move an existing instance to the user's active workspace.
+set -euo pipefail
+
+[ "$#" -ge 2 ] || { echo "Usage: waybar-open <class-regex> <cmd...>" >&2; exit 1; }
+cls_re="$1"
+shift
+
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    active_ws="$(hyprctl -j activeworkspace 2>/dev/null | jq -r '.id // empty' || true)"
+    if [ -n "$active_ws" ]; then
+        match_line="$(hyprctl -j clients 2>/dev/null | jq -r --arg re "$cls_re" '
+            [ .[] | select(((.class // "") | test($re; "i")) or ((.initialClass // "") | test($re; "i"))) ]
+            | .[0] // empty
+            | [ (.address // "-" | if . == "" then "-" else . end), ((.workspace.id // "") | tostring | if . == "" then "-" else . end), ((.floating // false) | tostring), ((.pinned // false) | tostring) ]
+            | @tsv
+        ' || true)"
+
+        if [ -n "$match_line" ]; then
+            IFS=$'\t' read -r addr win_ws is_floating is_pinned <<< "$match_line"
+            if [ -n "$addr" ] && [ "$addr" != "-" ] && [ "$is_pinned" != "true" ]; then
+                if [ -n "$win_ws" ] && [ "$win_ws" != "-" ] && [ "$win_ws" != "$active_ws" ]; then
+                    hyprctl dispatch "hl.dsp.window.move({ workspace = $active_ws, window = \"address:$addr\", follow = false })" >/dev/null 2>&1 || true
+                    if [ "$is_floating" = "true" ]; then
+                        hyprctl dispatch "hl.dsp.window.center({ window = \"address:$addr\" })" >/dev/null 2>&1 || true
+                    fi
+                fi
+                hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1 || true
+                exit 0
+            fi
+        fi
+    fi
+fi
+
+nohup setsid "$@" >/dev/null 2>&1 </dev/null &
